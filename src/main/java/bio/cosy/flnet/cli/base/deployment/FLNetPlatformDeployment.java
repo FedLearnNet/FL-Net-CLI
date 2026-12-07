@@ -106,7 +106,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
                 // cross references: Keycloak registers the API clients with their secrets
                 PlatformSecretEnv.DATABASE_API_SECRET.key(), getGlobalLearningClientSecret(),
                 PlatformSecretEnv.DATAMODELER_API_SECRET.key(), getDatamodelerClientSecret()));
-        return files;
+        return addSmtpToKeycloakSecrets(files);
     }
 
     @Override

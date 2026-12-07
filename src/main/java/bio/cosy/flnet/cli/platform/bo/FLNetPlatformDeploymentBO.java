@@ -77,6 +77,7 @@ public class FLNetPlatformDeploymentBO extends BaseFLNetDeploymentBO<FLNetPlatfo
         lines.add("Keycloak admin credentials: " + platform.getSecretsDirectory().resolve(FLNetPlatformDeployment.KEYCLOAK_SECRETS)
                 + " (change the password after first login).");
         lines.add("Create an account in the platform Keycloak for every client.");
+        lines.add(smtpStatus(platform));
         if (platform.isSslEnabled()) {
             lines.add("After renewing the certificate, reload nginx: docker compose exec reverse-proxy-encrypted nginx -s reload");
         }
