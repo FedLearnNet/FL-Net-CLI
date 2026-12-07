@@ -79,11 +79,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
-      # Quarkus 3.39 native builds require GraalVM/Mandrel 25.
       - uses: graalvm/setup-graalvm@v1
         with:
-          java-version: "25"
-          distribution: graalvm-community
+          java-version: "25.0.4"
+          distribution: graalvm
           cache: maven
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build native executable
