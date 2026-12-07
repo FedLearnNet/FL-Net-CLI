@@ -82,7 +82,7 @@ jobs:
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: "25.0.4"
-          distribution: graalvm
+          distribution: mandrel # graalvm and graalvm community not yet compatible with Quarkus 4 (2026-12-07)
           cache: maven
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build native executable
