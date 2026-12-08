@@ -367,6 +367,70 @@ class FLNetDeploymentModelTest {
         assertEquals(client.toSecretFiles(), loaded.toSecretFiles());
     }
 
+    @Test
+    void smtpIsOffByDefaultAndWritesNoVariables() {
+        FLNetPlatformDeployment platform = platform();
+        assertFalse(platform.getSmtp().isEnabled());
+        assertTrue(platform.toSecretFiles().get(BaseFLNetDeployableInstance.KEYCLOAK_SECRETS).keySet().stream()
+                .noneMatch(key -> key.startsWith("SMTP_")));
+        assertTrue(platform.problems(VALIDATOR).isEmpty(), platform.problems(VALIDATOR).toString());
+    }
+
+    @Test
+    void smtpRoundTripsThroughTheKeycloakSecrets() {
+        for (BaseFLNetDeployableInstance instance : List.of(platform(), client())) {
+            SmtpConfig smtp = instance.getSmtp();
+            smtp.setHost("smtp.example.org");
+            smtp.setTls(SmtpTls.SSL);
+            smtp.setPort(465);
+            smtp.setFrom("noreply@example.org");
+            smtp.setUser("mailer");
+            smtp.setPassword("mail-secret");
+            assertTrue(instance.problems(VALIDATOR).isEmpty(), instance.problems(VALIDATOR).toString());
+
+            Map<String, String> keycloak = instance.toSecretFiles().get(BaseFLNetDeployableInstance.KEYCLOAK_SECRETS);
+            assertEquals("smtp.example.org", keycloak.get("SMTP_HOST"));
+            assertEquals("465", keycloak.get("SMTP_PORT"));
+            assertEquals("true", keycloak.get("SMTP_SSL"));
+            assertEquals("false", keycloak.get("SMTP_STARTTLS"));
+            assertEquals("true", keycloak.get("SMTP_AUTH"));
+
+            FLNetPlatformDeployment loaded = new FLNetPlatformDeployment();
+            loaded.fromSecretFiles(instance.toSecretFiles());
+            assertEquals(smtp.toEnv(), loaded.getSmtp().toEnv());
+
+            smtp.setUser(null);
+            smtp.setPassword(null);
+            smtp.setTls(SmtpTls.NONE);
+            keycloak = instance.toSecretFiles().get(BaseFLNetDeployableInstance.KEYCLOAK_SECRETS);
+            assertEquals("false", keycloak.get("SMTP_AUTH"));
+            assertEquals("false", keycloak.get("SMTP_STARTTLS"));
+            loaded.fromSecretFiles(instance.toSecretFiles());
+            assertEquals(SmtpTls.NONE, loaded.getSmtp().getTls());
+            assertFalse(loaded.getSmtp().isAuth());
+
+            smtp.disable();
+            loaded.fromSecretFiles(instance.toSecretFiles());
+            assertFalse(loaded.getSmtp().isEnabled());
+        }
+    }
+
+    @Test
+    void smtpRequiresSenderAndPasswordAndRejectsDollarSigns() {
+        FLNetPlatformDeployment platform = platform();
+        platform.getSmtp().setHost("smtp.example.org");
+        platform.getSmtp().setUser("mailer");
+        List<String> errors = platform.problems(VALIDATOR);
+        assertTrue(errors.stream().anyMatch(e -> e.contains("--smtp-from")), errors.toString());
+        assertTrue(errors.stream().anyMatch(e -> e.contains("password is required")), errors.toString());
+
+        platform.getSmtp().setFrom("noreply@example.org");
+        platform.getSmtp().setPassword("pa$$word");
+        errors = platform.problems(VALIDATOR);
+        assertEquals(1, errors.size(), errors.toString());
+        assertTrue(errors.getFirst().contains("'$'"), errors.toString());
+    }
+
     private static void assertDescribesExactlyItsEnv(BaseFLNetDeployableInstance instance) {
         assertEquals(new java.util.TreeSet<>(instance.toEnv().keySet()),
                 new java.util.TreeSet<>(instance.envComments().keySet()));

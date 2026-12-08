@@ -157,7 +157,7 @@ public class FLNetClientDeployment extends BaseFLNetDeployableInstance {
                 CommonSecretEnv.KC_DB_PASSWORD.key(), getKeycloakDbPassword(),
                 CommonSecretEnv.KC_BOOTSTRAP_ADMIN_PASSWORD.key(), getKeycloakAdminPassword(),
                 ClientSecretEnv.LOCAL_LEARNING_SECRET.key(), getLearningClientSecret()));
-        return files;
+        return addSmtpToKeycloakSecrets(files);
     }
 
     @Override

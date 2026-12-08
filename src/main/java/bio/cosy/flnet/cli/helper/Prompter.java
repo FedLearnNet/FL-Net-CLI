@@ -163,12 +163,20 @@ public class Prompter {
         } catch (IOException e) {
             throw CliException.usage("Cannot read " + fileFlag + " '" + file + "': " + e.getMessage());
         }
+        return secret(envVar, question, "pass " + fileFlag + " or set " + envVar);
+    }
+
+    public String secret(String envVar, String question) {
+        return secret(envVar, question, "set " + envVar);
+    }
+
+    private String secret(String envVar, String question, String howToPass) {
         String fromEnv = System.getenv(envVar);
         if (fromEnv != null && !fromEnv.isBlank()) {
             return fromEnv;
         }
         if (!interactive) {
-            throw CliException.usage("Missing secret: pass " + fileFlag + " or set " + envVar + ".");
+            throw CliException.usage("Missing secret: " + howToPass + ".");
         }
         Console console = System.console();
         while (true) {

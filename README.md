@@ -175,7 +175,8 @@ healthy (`--wait-timeout`) and keeps the backups of the last two upgrades in `ba
 Every question has a flag (`flnet client init --help`). With `--no-input`, or when no terminal is attached,
 nothing is asked: defaults are used, and a missing required value fails with the name of its flag.
 `--yes` confirms risky steps. Secrets are never passed as flags. The platform password comes from
-`--platform-password-file` or `$FLNET_PLATFORM_PASSWORD`.
+`--platform-password-file` or `$FLNET_PLATFORM_PASSWORD`, the SMTP password is asked or taken from
+`$FLNET_SMTP_PASSWORD`.
 
 ```bash
 FLNET_PLATFORM_PASSWORD="$(cat /run/secrets/flnet)" flnet client init --no-input \

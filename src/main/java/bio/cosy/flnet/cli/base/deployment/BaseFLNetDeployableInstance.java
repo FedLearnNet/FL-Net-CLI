@@ -7,6 +7,7 @@ import bio.cosy.flnet.cli.base.env.EnvVariable;
 import bio.cosy.flnet.cli.helper.CliException;
 import bio.cosy.flnet.cli.helper.EnvFileHelper;
 import bio.cosy.flnet.cli.helper.SecretHelper;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -49,6 +50,8 @@ public abstract class BaseFLNetDeployableInstance extends BaseFLNet {
     private String keycloakAdminPassword;
     private String orchDbPassword;
     private String keycloakDbPassword;
+    @Valid
+    private final SmtpConfig smtp = new SmtpConfig();
 
     public abstract DeploymentKind getKind();
 
@@ -122,6 +125,13 @@ public abstract class BaseFLNetDeployableInstance extends BaseFLNet {
         if (admin != null) {
             keycloakAdminUsername = admin;
         }
+        smtp.fromEnv(files.getOrDefault(KEYCLOAK_SECRETS, Map.of()));
+    }
+
+    // the realm export reads the SMTP settings from the Keycloak env
+    protected Map<String, Map<String, String>> addSmtpToKeycloakSecrets(Map<String, Map<String, String>> files) {
+        files.get(KEYCLOAK_SECRETS).putAll(smtp.toEnv());
+        return files;
     }
 
     public void generateSecrets(int length, int adminPasswordLength) {

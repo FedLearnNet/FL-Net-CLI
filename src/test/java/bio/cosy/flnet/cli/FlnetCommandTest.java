@@ -123,6 +123,43 @@ class FlnetCommandTest {
     }
 
     @Test
+    void configuresSmtpWithDefaultsKeepsItOnRerunAndRemovesIt(QuarkusMainLauncher launcher, @TempDir Path dir) throws IOException {
+        Path target = dir.resolve("platform");
+        Path cert = Files.writeString(dir.resolve("fullchain.pem"), "cert");
+        Path key = Files.writeString(dir.resolve("privkey.pem"), "key");
+        String[] base = {"platform", "init", "--no-input", "--dir", target.toString(), "--domain", "https://fl.example.org",
+                "--bind-ip", "0.0.0.0", "--ssl-cert", cert.toString(), "--ssl-key", key.toString()};
+        Path secrets = target.resolve("env/keycloak-secrets.env");
+
+        // the password can only be typed or come from $FLNET_SMTP_PASSWORD
+        String[] withLogin = java.util.stream.Stream.concat(java.util.Arrays.stream(base),
+                java.util.stream.Stream.of("--smtp-host", "smtp.example.org")).toArray(String[]::new);
+        LaunchResult missingPassword = launcher.launch(withLogin);
+        assertEquals(2, missingPassword.exitCode());
+        assertTrue(missingPassword.getErrorOutput().contains("FLNET_SMTP_PASSWORD"), missingPassword.getErrorOutput());
+
+        String[] withSmtp = java.util.stream.Stream.concat(java.util.Arrays.stream(base),
+                java.util.stream.Stream.of("--smtp-host", "smtp.example.org", "--smtp-user", "-")).toArray(String[]::new);
+        LaunchResult configured = launcher.launch(withSmtp);
+        assertEquals(0, configured.exitCode(), configured.getErrorOutput());
+        Map<String, String> keycloak = EnvFileHelper.read(secrets);
+        assertEquals("smtp.example.org", keycloak.get("SMTP_HOST"));
+        assertEquals("587", keycloak.get("SMTP_PORT"));
+        assertEquals("true", keycloak.get("SMTP_STARTTLS"));
+        assertEquals("noreply@fl.example.org", keycloak.get("SMTP_FROM"));
+        assertEquals("false", keycloak.get("SMTP_AUTH"));
+        assertEquals("", keycloak.get("SMTP_PASSWORD"));
+
+        assertEquals(0, launcher.launch(base).exitCode());
+        assertEquals(keycloak, EnvFileHelper.read(secrets));
+
+        String[] withoutSmtp = java.util.stream.Stream.concat(java.util.Arrays.stream(base), java.util.stream.Stream.of("--no-smtp"))
+                .toArray(String[]::new);
+        assertEquals(0, launcher.launch(withoutSmtp).exitCode());
+        assertTrue(EnvFileHelper.read(secrets).keySet().stream().noneMatch(name -> name.startsWith("SMTP_")));
+    }
+
+    @Test
     void initializesAndReconfiguresClient(QuarkusMainLauncher launcher, @TempDir Path dir) throws IOException {
         Path target = dir.resolve("client");
         Path password = Files.writeString(dir.resolve("password"), "s3cret\n");
