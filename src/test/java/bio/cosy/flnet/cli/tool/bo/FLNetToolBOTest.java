@@ -75,6 +75,19 @@ class FLNetToolBOTest {
     }
 
     @Test
+    void taskPyPointsTheClientAppAtTheStagedInputData(@TempDir Path dir) throws Exception {
+        FLNetTool tool = flowerTool(dir);
+        toolBO.generate(tool, false);
+
+        String pkg = tool.getPythonPackage();
+        String task = Files.readString(dir.resolve("flower_app/" + pkg + "/task.py"));
+        assertFalse(task.contains("\\{"), task);
+        assertTrue(task.contains("return Path(system_settings.data_dir) / f\"{name}.{file_type}\""), task);
+        String clientApp = Files.readString(dir.resolve("flower_app/" + pkg + "/client_app.py"));
+        assertTrue(clientApp.contains("input_path("), clientApp);
+    }
+
+    @Test
     void mainPyRegistersTheFlowerAppBundle(@TempDir Path dir) throws Exception {
         FLNetTool tool = flowerTool(dir);
         toolBO.generate(tool, false);

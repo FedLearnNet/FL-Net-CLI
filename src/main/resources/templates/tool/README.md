@@ -64,8 +64,13 @@ This is a normal [Flower](https://flower.ai) app - FL-Net just starts and superv
   number of rounds via `context.run_config["num-server-rounds"]`) and saves the final model.
 - **`client_app.py`**: your `ClientApp`, trains/evaluates on this site's own local data - only
   what it returns (e.g. updated weights, metrics) ever leaves the site, never the raw data.
-- **`task.py`**: shared helpers - `get_initial_model()` and `model_dir()` (where `server_app.py`
-  should save the result, so FL-Net's own model storage can pick it up).
+- **`task.py`**: shared helpers - `get_initial_model()`, `input_path()` (this site's data for
+  an `app.yml` input, for `client_app.py`) and `model_dir()` (where `server_app.py` should save
+  the result, so FL-Net's own model storage can pick it up).
+- **Input data**: before a clinic's container starts, FL-Net exports the data the clinic approved
+  for the training into its data directory (`DATA_DIR`, `/mnt/input`) as `<input name>.<type>`
+  per `app.yml`'s `config.input`, e.g. `input.csv`; `input_path("input")` returns that path.
+  When you run the tool locally, it's `./data/`.
 - `flower_app/pyproject.toml`'s `[tool.flwr.app.config]` holds run config, the same way
   `app.yml`'s `config.hyperparams` does for an FL-Net tool - add your own tool's settings there.
 

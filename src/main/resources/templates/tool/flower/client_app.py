@@ -8,9 +8,10 @@ app = ClientApp()
 
 @app.train()
 def train(msg: Message, context: Context) -> Message:
-    # TODO replace with your real local training logic. This site's own input data lives under
-    # pyfedappwrap.engine.config.system_config.system_settings.data_dir (same convention every
-    # other FL-Net tool uses) - never send the raw data itself back, only derived results.
+    # TODO replace with your real local training logic. Read this site's data with
+    # task.input_path("<input name from app.yml>"), e.g. pandas.read_csv(input_path("input")):
+    # FL-Net stages the clinic's approved data there before the container starts. Never send the
+    # raw data itself back, only derived results (weights, metrics).
     ndarrays = msg.content["arrays"].to_numpy_ndarrays()
     model = [layer + np.random.rand(*layer.shape) for layer in ndarrays]
 
