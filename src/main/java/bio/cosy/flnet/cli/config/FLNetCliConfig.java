@@ -138,6 +138,9 @@ public interface FLNetCliConfig {
         @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
         int relayPort();
 
+        @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
+        int flowerPort();
+
         @Positive(message = "At least one client is required to start a learning.")
         int minClients();
 

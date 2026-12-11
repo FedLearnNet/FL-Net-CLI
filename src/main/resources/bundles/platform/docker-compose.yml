@@ -56,6 +56,8 @@ services:
       - QUARKUS_HTTP_CORS_ORIGINS=${DEPLOYED_ON_DOMAIN}
       - QUARKUS_DATASOURCE_USERNAME=user
       - FLNET_FEDERATED_LEARNING_PLATFORM_AGGREGATOR_ENABLED=${PLATFORM_AGGREGATOR_ENABLED}
+      # Flower trainings: the address clients' SuperNodes dial; orch-api publishes its port on the host while one runs
+      - FLNET_FEDERATED_LEARNING_FLOWER_SUPERLINK_ADDRESS=${FLOWER_SUPERLINK_ADDRESS}
       - QUARKUS_OIDC_TOKEN_ISSUER=${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform
       - QUARKUS_OIDC_AUTHORIZATION_PATH=${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform/protocol/openid-connect/auth
       - QUARKUS_OIDC_END_SESSION_PATH=${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform/protocol/openid-connect/logout

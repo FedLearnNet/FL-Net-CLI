@@ -38,6 +38,7 @@ public class FLNetPlatformDeploymentBO extends BaseFLNetDeploymentBO<FLNetPlatfo
         platform.setBindIp(config.platform().bindIp());
         platform.setNginxPort(config.platform().port());
         platform.setRelayPort(config.platform().relayPort());
+        platform.setFlowerPort(config.platform().flowerPort());
         platform.setMinClients(config.platform().minClients());
         platform.setSslEnabled(true);
         return platform;

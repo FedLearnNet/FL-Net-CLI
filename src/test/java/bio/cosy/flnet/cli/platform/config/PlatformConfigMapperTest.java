@@ -22,6 +22,7 @@ class PlatformConfigMapperTest {
         options.setBindIp("0.0.0.0");
         options.setPort(8443);
         options.setRelayPort(9153);
+        options.setFlowerPort(9301);
         options.setMinClients(5);
         options.setPlatformAggregatorEnabled(true);
         options.setSapbertEnabled(true);
@@ -34,6 +35,7 @@ class PlatformConfigMapperTest {
         assertEquals("0.0.0.0", target.getBindIp());
         assertEquals(8443, target.getNginxPort());
         assertEquals(9153, target.getRelayPort());
+        assertEquals(9301, target.getFlowerPort());
         assertEquals(5, target.getMinClients());
         assertEquals(true, target.isPlatformAggregatorEnabled());
         assertEquals(true, target.isSapbertEnabled());

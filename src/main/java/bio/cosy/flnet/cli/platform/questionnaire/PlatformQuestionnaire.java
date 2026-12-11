@@ -55,6 +55,12 @@ public class PlatformQuestionnaire extends BaseQuestionnaire {
         ConsoleHelper.info("Its port is bound on 0.0.0.0 and MUST be reachable by all clients.");
         platform.setRelayPort(port(ports, "--relay-port", given.getRelayPort(), "TCP port of the relay server",
                 platform.getRelayPort(), config.platform().relayPort()));
+        ports.claim(platform.getRelayPort(), "the relay server");
+        ConsoleHelper.info("Trainings with a Flower tool skip the relay: clients connect directly to a Flower SuperLink");
+        ConsoleHelper.info("on the platform. Its port is published on 0.0.0.0 only while such a training runs, one at a time,");
+        ConsoleHelper.info("and MUST be reachable by all clients, without a proxy that terminates TLS.");
+        platform.setFlowerPort(port(ports, "--flower-port", given.getFlowerPort(), "TCP port of the Flower SuperLink",
+                platform.getFlowerPort(), config.platform().flowerPort()));
     }
 
     private void certificate(PlatformConfig given, FLNetPlatformDeployment platform) {

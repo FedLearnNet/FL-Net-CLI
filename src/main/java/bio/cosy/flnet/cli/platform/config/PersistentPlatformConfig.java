@@ -27,6 +27,7 @@ public class PersistentPlatformConfig {
     private String bindIp;
     private int nginxPort;
     private int relayPort;
+    private int flowerPort;
     @Min(value = 1, message = "At least one client is required to start a learning.")
     private int minClients;
     private boolean platformAggregatorEnabled = false;

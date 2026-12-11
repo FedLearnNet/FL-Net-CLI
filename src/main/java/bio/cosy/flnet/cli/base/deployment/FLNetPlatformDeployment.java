@@ -41,7 +41,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
 
     @Override
     public List<Integer> getPorts() {
-        return List.of(getNginxPort(), getRelayPort());
+        return List.of(getNginxPort(), getRelayPort(), getFlowerPort());
     }
 
     @Override
@@ -134,6 +134,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         put(env, PlatformEnv.EXPOSED_RELAY_TCP_PORT, "0.0.0.0:" + getRelayPort());
         // derived from domain and relay port, so fromEnv does not read it back
         put(env, PlatformEnv.PLATFORM_RELAY_ADDRESS, getDomain().host() + ":" + getRelayPort());
+        put(env, PlatformEnv.FLOWER_SUPERLINK_ADDRESS, getDomain().host() + ":" + getFlowerPort());
         put(env, PlatformEnv.MIN_CLIENTS_NEEDED_FOR_LEARNING, getMinClients());
         putSslEnv(env, null);
         put(env, PlatformEnv.PLATFORM_AGGREGATOR_ENABLED, isPlatformAggregatorEnabled());
@@ -156,6 +157,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         setBindIp(hostOf(PlatformEnv.NGINX_PORT.in(env), getBindIp()));
         setNginxPort(portOf(PlatformEnv.NGINX_PORT.in(env), getNginxPort()));
         setRelayPort(portOf(PlatformEnv.EXPOSED_RELAY_TCP_PORT.in(env), getRelayPort()));
+        setFlowerPort(portOf(PlatformEnv.FLOWER_SUPERLINK_ADDRESS.in(env), getFlowerPort()));
         setMinClients(intOr(PlatformEnv.MIN_CLIENTS_NEEDED_FOR_LEARNING.in(env), getMinClients()));
         setPlatformAggregatorEnabled(bool(PlatformEnv.PLATFORM_AGGREGATOR_ENABLED.in(env), isPlatformAggregatorEnabled()));
         setSapbertEnabled(bool(PlatformEnv.EMBEDDING_ENABLED.in(env), isSapbertEnabled()));
