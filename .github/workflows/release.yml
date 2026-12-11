@@ -74,6 +74,37 @@ jobs:
         include:
           - { runner: ubuntu-latest, asset: flnet-linux-amd64 }
           - { runner: ubuntu-24.04-arm, asset: flnet-linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: mandrel # graalvm and graalvm community not yet compatible with Quarkus 4 (2026-12-07)
+          cache: maven
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build native executable
+        run: ./mvnw package -Dnative -DskipTests
+      - name: Check and rename the executable
+        run: |
+          ./target/*-runner --version
+          mv target/*-runner "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  # Optional: Mandrel has no Java 25 build for macOS (at least Intel), so these may fail. A failure here
+  # does not block the releases, they are then published without the missing binary (install.sh points to flnet.jar).
+  native-macos:
+    needs: [version, test, smoke]
+    if: needs.version.outputs.release == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - { runner: macos-latest, asset: flnet-darwin-arm64 }
           - { runner: macos-15-intel, asset: flnet-darwin-amd64 }
     runs-on: ${{ matrix.runner }}
@@ -153,9 +184,10 @@ jobs:
             --label "org.opencontainers.image.version=$VERSION" \
             "${tags[@]}" -f src/main/docker/Dockerfile.jvm --push .
 
+  # !cancelled(): also run when native-macos failed, but only with the required builds in place
   release:
-    needs: [version, native, jar]
-    if: needs.version.outputs.release == 'true'
+    needs: [version, native, native-macos, jar]
+    if: ${{ !cancelled() && needs.version.outputs.release == 'true' && needs.native.result == 'success' && needs.jar.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -179,8 +211,8 @@ jobs:
             --title "flnet $VERSION" --generate-notes --prerelease="$PRERELEASE"
 
   release-latest:
-    needs: [native, jar]
-    if: github.ref == 'refs/heads/main'
+    needs: [native, native-macos, jar]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.native.result == 'success' && needs.jar.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -203,8 +235,8 @@ jobs:
             --notes "Continuously rebuilt from the newest commit on main; replaced on every push. For a stable, permanent release, use a tagged version instead."
 
   release-staging:
-    needs: [native, jar]
-    if: github.ref == 'refs/heads/develop'
+    needs: [native, native-macos, jar]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/develop' && needs.native.result == 'success' && needs.jar.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
