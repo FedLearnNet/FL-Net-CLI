@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -152,11 +153,17 @@ class EndToEndTest {
         assertEquals(imageTag, FILE_BO.readEnv(platformDir.resolve(".env")).get("IMAGE_TAG"));
         assertEquals(imageTag, FILE_BO.readEnv(clientDir.resolve(".env")).get("IMAGE_TAG"));
 
-        // 2. pull (nothing runs yet, so nothing is restarted) and start
-        flnet("platform", "pull", "--no-input", "--name", name);
-        flnet("client", "pull", "--no-input", "--name", name);
+        // 2. pull (nothing runs yet, so nothing is restarted) and start; a box pulls in its daemon, which up starts
+        if (DOCKER.equals(RUNTIME)) {
+            flnet("platform", "pull", "--no-input", "--name", name);
+            flnet("client", "pull", "--no-input", "--name", name);
+        }
         flnet("platform", "up", "--no-input", "--name", name);
         flnet("client", "up", "--no-input", "--name", name);
+        if (!DOCKER.equals(RUNTIME)) {
+            flnet("platform", "pull", "--no-input", "--name", name);
+            flnet("client", "pull", "--no-input", "--name", name);
+        }
 
         // 3. health of both, then both show up as instances
         awaitPlatformHealthy();
@@ -213,8 +220,8 @@ class EndToEndTest {
                 continue;
             }
             if (!passed) {
-                launcher.launch(kind, "status", "--no-input", "--name", name);
-                launcher.launch(kind, "logs", "--no-input", "--name", name, "--tail", "80");
+                print(launcher.launch(kind, "status", "--no-input", "--name", name));
+                print(launcher.launch(kind, "logs", "--no-input", "--name", name, "--tail", "80"));
             }
             LaunchResult clean = launcher.launch(kind, "clean", "--no-input", "--yes", "--purge", "--name", name);
             if (clean.exitCode() != 0) {
@@ -298,7 +305,7 @@ class EndToEndTest {
             String container = container(kind, service);
             if (!container.isEmpty()) {
                 // without -f: a 503 still has the checks in the body
-                last = output(boxed(kind, List.of("docker", "exec", container, "curl", "-sS", "http://localhost:8080" + path)), "curl failed");
+                last = attempt(boxed(kind, List.of("docker", "exec", container, "curl", "-sS", "--max-time", "10", "http://localhost:8080" + path)));
                 if (healthy(last, ignored)) {
                     return;
                 }
@@ -396,6 +403,29 @@ class EndToEndTest {
         LaunchResult result = launcher.launch(args);
         assertEquals(0, result.exitCode(), "flnet " + String.join(" ", args) + "\n" + result.getOutput() + "\n" + result.getErrorOutput());
         return result;
+    }
+
+    // the output, or why there is none
+    private static String attempt(List<String> command) {
+        try {
+            Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            if (!process.waitFor(20, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return "timed out: " + String.join(" ", command);
+            }
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            return process.exitValue() == 0 ? output : "exit " + process.exitValue() + ": " + output;
+        } catch (IOException e) {
+            return e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "interrupted";
+        }
+    }
+
+    private static void print(LaunchResult result) {
+        System.out.println(result.getOutput());
+        System.out.println(result.getErrorOutput());
     }
 
     private static Instant deadline() {

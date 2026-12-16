@@ -6,6 +6,7 @@ import bio.cosy.flnet.cli.helper.CliException;
 import bio.cosy.flnet.cli.helper.ConsoleHelper;
 import bio.cosy.flnet.cli.helper.ReleaseVersion;
 import bio.cosy.flnet.cli.helper.VersionProvider;
+import bio.cosy.flnet.cli.system.FileBO;
 import bio.cosy.flnet.cli.update.UpdateBO;
 import jakarta.inject.Inject;
 import picocli.CommandLine.Command;
@@ -55,6 +56,9 @@ public class UpgradeCommand implements Callable<Integer> {
     @Inject
     FLNetCliConfig config;
 
+    @Inject
+    FileBO fileBO;
+
     @Override
     public Integer call() {
         if (step == null) {
@@ -64,7 +68,8 @@ public class UpgradeCommand implements Callable<Integer> {
         if (dir == null) {
             throw CliException.usage("'flnet upgrade " + step.name().toLowerCase() + "' needs --dir <dir> of the deployment.");
         }
-        Path directory = dir.toAbsolutePath().normalize();
+        // the real path, as for --name: a box mounts the deployment there, a link would not be found in it
+        Path directory = fileBO.realPath(dir);
         boolean success = upgradeBO.run(directory, step, waitTimeout, !skipKeycloak, yes);
         UpgradeState state = backupStateSaver.load(directory.resolve(BackupBO.UPDATES_DIRECTORY));
         if (state.getLastLogMessage() != null) {
