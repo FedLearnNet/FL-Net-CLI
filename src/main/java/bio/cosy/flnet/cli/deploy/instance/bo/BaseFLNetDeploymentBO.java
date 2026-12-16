@@ -197,4 +197,12 @@ public abstract class BaseFLNetDeploymentBO<T extends BaseFLNetDeployableInstanc
         boolean only = all.size() == 1 && all.getFirst().getName().equals(instance.getName());
         return only ? "" : " --name " + instance.getName();
     }
+
+    protected static String smtpStatus(BaseFLNetDeployableInstance instance) {
+        if (!instance.getSmtp().isEnabled()) {
+            return "SMTP: not configured, Keycloak can't send mails (verify email, password reset). Configure it with 'init --smtp-host <host>'.";
+        }
+        return "SMTP: " + instance.getSmtp().getHost() + ":" + instance.getSmtp().getPort() + ". Keycloak only applies it when it imports "
+                + "the realm (fresh Keycloak volume). For an existing realm set it in the admin console: Realm settings > Email.";
+    }
 }

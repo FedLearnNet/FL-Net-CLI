@@ -66,6 +66,7 @@ public class ClientQuestionnaire extends BaseQuestionnaire {
         credentials(given, client, mode);
         permissions(given, client);
         webAccess(given, client, clientBO.portPlanner(client));
+        email(given, client);
         certificate(given, client);
     }
 
@@ -212,6 +213,15 @@ public class ClientQuestionnaire extends BaseQuestionnaire {
             prompter.acknowledge("Port mismatch: " + domain + " receives traffic on port " + domain.port() + " but the client listens on "
                     + client.getPort() + ". Relay it, e.g. with a reverse proxy.");
         }
+    }
+
+    private void email(ClientConfig given, FLNetClientDeployment client) {
+        section("5. Email (SMTP, optional)",
+                "Most clients don't need this. With an SMTP server the Keycloak of this client can send mails,",
+                "e.g. password reset mails for its local users ('Forgot password?' on the login page only works with it).",
+                "Self-registration stays disabled: users are still only created by the client's Keycloak admin.");
+        smtp(given, client.getSmtp(), client.getDomain() == null || client.getDomain().isIpAddress() ? null : client.getDomain().host(),
+                "Configure an SMTP server for this client's Keycloak?");
     }
 
     private void ssl(ClientConfig given, FLNetClientDeployment client) {

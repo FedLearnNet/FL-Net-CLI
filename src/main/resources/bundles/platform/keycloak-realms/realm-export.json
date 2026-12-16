@@ -1623,7 +1623,17 @@
     "xXSSProtection" : "1; mode=block",
     "strictTransportSecurity" : "max-age=31536000; includeSubDomains"
   },
-  "smtpServer" : { },
+  "smtpServer" : {
+    "host" : "${SMTP_HOST:}",
+    "port" : "${SMTP_PORT:587}",
+    "from" : "${SMTP_FROM:noreply@localhost}",
+    "fromDisplayName" : "${SMTP_FROM_DISPLAY_NAME:FL-Net}",
+    "auth" : "${SMTP_AUTH:true}",
+    "user" : "${SMTP_USER:}",
+    "password" : "${SMTP_PASSWORD:}",
+    "ssl" : "${SMTP_SSL:false}",
+    "starttls" : "${SMTP_STARTTLS:true}"
+  },
   "eventsEnabled" : false,
   "eventsListeners" : [ "jboss-logging" ],
   "enabledEventTypes" : [ ],

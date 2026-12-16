@@ -9,6 +9,7 @@ import bio.cosy.flnet.cli.helper.ListHelper;
 import bio.cosy.flnet.cli.helper.NetworkHelper;
 import bio.cosy.flnet.cli.helper.SecretHelper;
 import bio.cosy.flnet.cli.helper.WebAddress;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -68,6 +69,8 @@ public abstract class BaseFLNetDeployableInstance extends BaseFLNet {
     @Setter(AccessLevel.NONE)
     private boolean initialized;
     private DeploymentRuntime runtime = DeploymentRuntime.DOCKER;
+    @Valid
+    private final SmtpConfig smtp = new SmtpConfig();
 
     public abstract DeploymentKind getKind();
 
@@ -206,6 +209,13 @@ public abstract class BaseFLNetDeployableInstance extends BaseFLNet {
         if (admin != null) {
             keycloakAdminUsername = admin;
         }
+        smtp.fromEnv(files.getOrDefault(KEYCLOAK_SECRETS, Map.of()));
+    }
+
+    // the realm export reads the SMTP settings from the Keycloak env
+    protected Map<String, Map<String, String>> addSmtpToKeycloakSecrets(Map<String, Map<String, String>> files) {
+        files.get(KEYCLOAK_SECRETS).putAll(smtp.toEnv());
+        return files;
     }
 
     // only the missing ones, the others stay

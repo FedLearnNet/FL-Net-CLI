@@ -22,5 +22,14 @@ public enum SecretEnv {
     DATAMODELER_API_SECRET,
     PIPELINE_DOCKER_USERNAME,
     PIPELINE_DOCKER_PASSWORD,
-    REGISTRY_PUSH_BASIC_AUTH
+    REGISTRY_PUSH_BASIC_AUTH,
+    // Keycloak mails, read by the realm export when Keycloak imports it
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_FROM,
+    SMTP_AUTH,
+    SMTP_USER,
+    SMTP_PASSWORD,
+    SMTP_STARTTLS,
+    SMTP_SSL
 }

@@ -24,6 +24,7 @@ public class PlatformQuestionnaire extends BaseQuestionnaire {
         certificate(given, platform);
         learning(given, platform);
         embedding(given, platform);
+        email(given, platform);
     }
 
     private void domain(PlatformConfig given, FLNetPlatformDeployment platform) {
@@ -100,5 +101,13 @@ public class PlatformQuestionnaire extends BaseQuestionnaire {
                     "Folder containing " + String.join(" and ", FLNetPlatformDeployment.SAPBERT_FILES),
                     platform.getSapbertDir(), FLNetPlatformDeployment.SAPBERT_FILES));
         }
+    }
+
+    private void email(PlatformConfig given, FLNetPlatformDeployment platform) {
+        section("6. Email (SMTP)",
+                "Keycloak sends email verification and password reset mails to the platform users.",
+                "Without an SMTP server users can't verify their email address or reset their password.");
+        smtp(given, platform.getSmtp(), platform.getDomain() == null ? null : platform.getDomain().host(),
+                "Configure an SMTP server for Keycloak mails?");
     }
 }

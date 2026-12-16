@@ -149,6 +149,9 @@ public class FLNetClientDeploymentBO extends BaseFLNetDeploymentBO<FLNetClientDe
                 lines.add("Keycloak admin credentials: " + client.getSecretsDirectory().resolve(FLNetClientDeployment.KEYCLOAK_SECRETS));
             }
         }
+        if (client.getSmtp().isEnabled()) {
+            lines.add(smtpStatus(client));
+        }
         return lines;
     }
 

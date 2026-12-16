@@ -50,12 +50,13 @@ main() {
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT INT TERM
 
+    download "$base_url/SHA256SUMS" "$tmp/SHA256SUMS"
+    # The macOS builds are optional in CI, so a release may come without them
+    expected="$(grep " $asset\$" "$tmp/SHA256SUMS" | awk '{print $1}')"
+    [ -n "$expected" ] || fail "Release $version has no native build $asset. Download flnet.jar from $base_url/flnet.jar and run it with Java 25+: java -jar flnet.jar"
+
     info "Downloading $asset from $base_url ..."
     download "$base_url/$asset" "$tmp/$asset"
-    download "$base_url/SHA256SUMS" "$tmp/SHA256SUMS"
-
-    expected="$(grep " $asset\$" "$tmp/SHA256SUMS" | awk '{print $1}')"
-    [ -n "$expected" ] || fail "$asset is not listed in SHA256SUMS of release $version."
     actual="$(sha256 "$tmp/$asset")"
     [ "$expected" = "$actual" ] || fail "Checksum mismatch for $asset (expected $expected, got $actual). Aborting."
 

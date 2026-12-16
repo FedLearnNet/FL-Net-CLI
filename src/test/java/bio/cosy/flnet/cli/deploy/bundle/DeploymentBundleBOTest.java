@@ -5,6 +5,9 @@ import bio.cosy.flnet.cli.system.FileBO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -61,5 +64,22 @@ class DeploymentBundleBOTest {
         bo.install(DeploymentKind.CLIENT, dir, null, true);
         assertTrue(Files.readString(compose).contains("services"));
         assertTrue(Files.isExecutable(dir.resolve("create-backup.sh")));
+    }
+
+    @Test
+    void realmExportsReadSmtpFromTheKeycloakEnvAndKeepRegistrationOff(@TempDir Path dir) throws IOException {
+        ObjectMapper json = new JsonMapper();
+        for (DeploymentKind kind : DeploymentKind.values()) {
+            Path target = dir.resolve(kind.bundle());
+            bo.install(kind, target, null, false);
+            JsonNode realm = json.readTree(Files.readString(target.resolve("keycloak-realms/realm-export.json")));
+            JsonNode smtp = realm.path("smtpServer");
+            assertEquals("${SMTP_HOST:}", smtp.path("host").asString(), kind.bundle());
+            // Keycloak refuses to import an empty sender, also while SMTP is off
+            assertEquals("${SMTP_FROM:noreply@localhost}", smtp.path("from").asString(), kind.bundle());
+            assertEquals("${SMTP_PASSWORD:}", smtp.path("password").asString(), kind.bundle());
+            assertFalse(realm.path("registrationAllowed").asBoolean(true), kind.bundle());
+            assertTrue(realm.path("resetPasswordAllowed").asBoolean(false), kind.bundle());
+        }
     }
 }
