@@ -95,8 +95,8 @@ jobs:
           path: ${{ matrix.asset }}
           if-no-files-found: error
 
-  # Optional: Mandrel has no Java 25 build for macOS (at least Intel), so these may fail. A failure here
-  # does not block the releases, they are then published without the missing binary (install.sh points to flnet.jar).
+  # Optional: a failure here does not block the releases, they are then published without the macOS binary
+  # (install.sh points to flnet.jar). No Intel build: Mandrel only ships macos-aarch64 (2026-12-16).
   native-macos:
     needs: [version, test, smoke]
     if: needs.version.outputs.release == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || github.event_name == 'workflow_dispatch'
@@ -106,7 +106,6 @@ jobs:
       matrix:
         include:
           - { runner: macos-latest, asset: flnet-darwin-arm64 }
-          - { runner: macos-15-intel, asset: flnet-darwin-amd64 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7

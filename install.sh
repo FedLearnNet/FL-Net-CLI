@@ -9,7 +9,7 @@
 #   FLNET_REPO         GitHub repository (default: FedLearnNet/FL-Net-CLI)
 #   FLNET_DOWNLOAD_URL base URL of an internal mirror holding the release assets (overrides the above)
 #
-# Linux and macOS (x86_64, arm64) get a native binary without further dependencies. On other
+# Linux (x86_64, arm64) and macOS (arm64) get a native binary without further dependencies. On other
 # platforms use flnet.jar from the release page with Java 25+: java -jar flnet.jar
 set -eu
 
