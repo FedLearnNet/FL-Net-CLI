@@ -1,0 +1,59 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": { "name": "{name}", "labels": { "pod-security.kubernetes.io/enforce": "privileged", "app.kubernetes.io/managed-by": "flnet" } }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": { "name": "{name}", "namespace": "{name}", "labels": { "app.kubernetes.io/name": "{name}", "app.kubernetes.io/managed-by": "flnet" } },
+      "spec": {
+        "type": "{serviceType}",
+        "selector": { "app.kubernetes.io/name": "{name}", "app.kubernetes.io/managed-by": "flnet" },
+        "ports": [{#for port in ports}{ "name": "port-{port}", "port": {port}, "targetPort": {port} }{#if port_hasNext}, {/if}{/for}]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": { "name": "{name}", "namespace": "{name}", "labels": { "app.kubernetes.io/name": "{name}", "app.kubernetes.io/managed-by": "flnet" } },
+      "spec": {
+        "serviceName": "{name}",
+        "replicas": 1,
+        "selector": { "matchLabels": { "app.kubernetes.io/name": "{name}", "app.kubernetes.io/managed-by": "flnet" } },
+        "template": {
+          "metadata": { "labels": { "app.kubernetes.io/name": "{name}", "app.kubernetes.io/managed-by": "flnet" } },
+          "spec": {
+            "containers": [
+              {
+                "name": "{container}",
+                "image": "{image}",
+                "command": ["sh", "-c", "{script}"],
+                "env": [{ "name": "DOCKER_TLS_CERTDIR", "value": "" }],
+                "securityContext": { "privileged": true },
+                "volumeMounts": [
+                  { "name": "data", "mountPath": "/var/lib/docker", "subPath": "docker" },
+                  { "name": "data", "mountPath": "/flnet", "subPath": "flnet" }
+                ]
+              }
+            ]
+          }
+        },
+        "volumeClaimTemplates": [
+          {
+            "metadata": { "name": "data" },
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],{#if storageClass}
+              "storageClassName": "{storageClass}",{/if}
+              "resources": { "requests": { "storage": "{storage}" } }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
