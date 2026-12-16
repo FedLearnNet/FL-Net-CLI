@@ -18,10 +18,8 @@
         <excludedGroups>e2e</excludedGroups>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
         <antrun-plugin.version>3.1.0</antrun-plugin.version>
-        <lombok.version>1.18.44</lombok.version>
-        <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
-        <mapstruct.version>1.6.3</mapstruct.version>
-        <commons-validator.version>1.11.0</commons-validator.version>
+        <lombok.version>1.18.48</lombok.version>
+        <skipQualityCheck>true</skipQualityCheck>
 
         <!-- Deployment bundles are maintained in this repository and embedded into the CLI. -->
         <flnet.platform.bundle>${project.basedir}/src/main/resources/bundles/platform</flnet.platform.bundle>
@@ -43,10 +41,6 @@
 
     <dependencies>
         <dependency>
-            <groupId>tools.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jackson</artifactId>
         </dependency>
@@ -67,37 +61,10 @@
             <artifactId>quarkus-hibernate-validator</artifactId>
         </dependency>
         <dependency>
-            <groupId>commons-validator</groupId>
-            <artifactId>commons-validator</artifactId>
-            <version>${commons-validator.version}</version>
-            <!-- Only standalone routines are used; the XML/BeanUtils framework is not needed. -->
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <version>${lombok.version}</version>
             <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok-mapstruct-binding</artifactId>
-            <version>${lombok-mapstruct-binding.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.mapstruct</groupId>
-            <artifactId>mapstruct</artifactId>
-            <version>${mapstruct.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.mapstruct</groupId>
-            <artifactId>mapstruct-processor</artifactId>
-            <version>${mapstruct.version}</version>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -177,6 +144,12 @@
                                     <map from="${flnet.bundle.output}/client/" to=""/>
                                 </pathconvert>
                                 <echo file="${flnet.bundle.output}/client.manifest" message="${client.manifest}${line.separator}"/>
+                                <!-- migrations/<version>/steps.json, listed for the same reason -->
+                                <fileset id="migration.files" dir="${project.basedir}/src/main/resources/migrations" includes="*/steps.json"/>
+                                <pathconvert refid="migration.files" property="migration.manifest" pathsep="${line.separator}" dirsep="/">
+                                    <map from="${project.basedir}/src/main/resources/migrations/" to=""/>
+                                </pathconvert>
+                                <echo file="${project.build.outputDirectory}/migrations/manifest" message="${migration.manifest}${line.separator}"/>
                             </target>
                         </configuration>
                     </execution>
@@ -196,19 +169,9 @@
                     <!-- JDK 23+ only runs annotation processors that are listed explicitly -->
                     <annotationProcessorPaths>
                         <path>
-                            <groupId>org.mapstruct</groupId>
-                            <artifactId>mapstruct-processor</artifactId>
-                            <version>${mapstruct.version}</version>
-                        </path>
-                        <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
                             <version>${lombok.version}</version>
-                        </path>
-                        <path>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok-mapstruct-binding</artifactId>
-                            <version>${lombok-mapstruct-binding.version}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
@@ -243,6 +206,48 @@
                         <maven.home>${maven.home}</maven.home>
                     </systemPropertyVariables>
                 </configuration>
+            </plugin>
+            <!-- same quality checks as the Learning APIs: -DskipQualityCheck=false -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>4.10.4.1</version>
+                <configuration>
+                    <skip>${skipQualityCheck}</skip>
+                </configuration>
+                <executions>
+                    <execution>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>spotbugs</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>3.6.0</version>
+                <executions>
+                    <execution>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>checkstyle</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <skip>${skipQualityCheck}</skip>
+                    <configLocation>checkstyle-configuration.xml</configLocation>
+                    <linkXRef>false</linkXRef>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.puppycrawl.tools</groupId>
+                        <artifactId>checkstyle</artifactId>
+                        <version>14.1.0</version>
+                    </dependency>
+                </dependencies>
             </plugin>
         </plugins>
     </build>

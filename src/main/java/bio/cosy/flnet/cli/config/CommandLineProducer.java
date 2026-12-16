@@ -1,9 +1,10 @@
 package bio.cosy.flnet.cli.config;
 
-import bio.cosy.flnet.cli.network.FLNetNetwork;
-import bio.cosy.flnet.cli.network.bo.FLNetNetworkBO;
+import bio.cosy.flnet.cli.deploy.instance.DeploymentGroup;
 import bio.cosy.flnet.cli.helper.CliException;
 import bio.cosy.flnet.cli.helper.ConsoleHelper;
+import bio.cosy.flnet.cli.network.FLNetNetwork;
+import bio.cosy.flnet.cli.network.FLNetNetworkBO;
 import io.quarkus.picocli.runtime.PicocliCommandLineFactory;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -22,20 +23,26 @@ import java.util.stream.Collectors;
 public class CommandLineProducer {
 
     @Produces
-    CommandLine commandLine(PicocliCommandLineFactory factory, Config config, FLNetNetworkBO networks) {
-        return factory.create()
+    CommandLine commandLine(PicocliCommandLineFactory factory, Config config, FLNetNetworkBO networkBO) {
+        CommandLine commandLine = factory.create();
+        // before the settings below, which apply to the subcommands that exist
+        commandLine.getSubcommands().values().stream()
+                .filter(group -> group.getCommandSpec().userObject() instanceof DeploymentGroup)
+                .forEach(group -> DeploymentGroup.SHARED_SUBCOMMANDS.forEach(group::addSubcommand));
+        return commandLine
                 .setCaseInsensitiveEnumValuesAllowed(true)
-                .setResourceBundle(helpValues(config, networks))
+                .setResourceBundle(helpValues(config, networkBO))
                 .setExecutionExceptionHandler(CommandLineProducer::handle);
     }
-    private static ResourceBundle helpValues(Config config, FLNetNetworkBO networks) {
+
+    private static ResourceBundle helpValues(Config config, FLNetNetworkBO networkBO) {
         Map<String, String> values = new TreeMap<>();
         for (String name : config.getPropertyNames()) {
             if (name.startsWith("flnet.")) {
                 config.getOptionalValue(name, String.class).ifPresent(value -> values.put(name, value));
             }
         }
-        values.put("flnet.network-keys", networks.all().stream().map(FLNetNetwork::getKey).collect(Collectors.joining(", ")));
+        values.put("flnet.network-keys", networkBO.all().stream().map(FLNetNetwork::getKey).collect(Collectors.joining(", ")));
         return new ResourceBundle() {
             @Override
             protected Object handleGetObject(String key) {
@@ -62,7 +69,7 @@ public class CommandLineProducer {
         if ("true".equalsIgnoreCase(System.getenv("FLNET_DEBUG"))) {
             e.printStackTrace();
         } else {
-            System.err.println("Run with FLNET_DEBUG=true for details.");
+            ConsoleHelper.errorInfo("Run with FLNET_DEBUG=true for details.");
         }
         return 1;
     }

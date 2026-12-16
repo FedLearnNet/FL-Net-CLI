@@ -1,11 +1,11 @@
 package bio.cosy.flnet.cli;
 
-import java.util.List;
-import java.util.ArrayList;
-import bio.cosy.flnet.cli.helper.EnvFileHelper;
+import bio.cosy.flnet.cli.system.FileBO;
 import io.quarkus.test.junit.main.LaunchResult;
 import io.quarkus.test.junit.main.QuarkusMainLauncher;
 import io.quarkus.test.junit.main.QuarkusMainTest;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusMainTest
 class InstancesTest {
+
+    private static final FileBO FILE_BO = new FileBO();
 
     private static final String DEFAULT_NAME = "default-deployment";
 
@@ -52,7 +54,7 @@ class InstancesTest {
     @Test
     void secondClientNeedsANameAndGetsItsOwnPortAndProject(QuarkusMainLauncher launcher) throws IOException {
         assertEquals(0, launcher.launch(clientInit("--network", "daibetes")).exitCode());
-        Map<String, String> first = EnvFileHelper.read(home.resolve("clients/" + DEFAULT_NAME + "/.env"));
+        Map<String, String> first = FILE_BO.readEnv(home.resolve("clients/" + DEFAULT_NAME + "/.env"));
         assertEquals("fl-net-client", first.get("COMPOSE_PROJECT_NAME"));
         assertEquals(DEFAULT_NAME, first.get("FLNET_INSTANCE_NAME"));
 
@@ -63,7 +65,7 @@ class InstancesTest {
 
         LaunchResult named = launcher.launch(clientInit("--network", "daibetes", "--name", "site-b"));
         assertEquals(0, named.exitCode(), named.getErrorOutput());
-        Map<String, String> second = EnvFileHelper.read(home.resolve("clients/site-b/.env"));
+        Map<String, String> second = FILE_BO.readEnv(home.resolve("clients/site-b/.env"));
         assertEquals("fl-net-client-site-b", second.get("COMPOSE_PROJECT_NAME"));
         assertNotEquals(first.get("EXPOSED_PORT"), second.get("EXPOSED_PORT"));
         // container names follow the project, so both clients can run side by side
@@ -83,7 +85,7 @@ class InstancesTest {
         LaunchResult platform = launcher.launch("platform", "init", "--no-input", "--domain", "https://fl.example.org",
                 "--bind-ip", "0.0.0.0", "--ssl-cert", cert.toString(), "--ssl-key", cert.toString());
         assertEquals(0, platform.exitCode(), platform.getErrorOutput());
-        String nginxPort = EnvFileHelper.read(home.resolve("platforms/" + DEFAULT_NAME + "/.env")).get("NGINX_PORT").replace("0.0.0.0:", "");
+        String nginxPort = FILE_BO.readEnv(home.resolve("platforms/" + DEFAULT_NAME + "/.env")).get("NGINX_PORT").replace("0.0.0.0:", "");
         assertNotEquals(first.get("EXPOSED_PORT"), nginxPort);
         assertNotEquals(second.get("EXPOSED_PORT"), nginxPort);
     }
@@ -131,7 +133,7 @@ class InstancesTest {
         assertTrue(help.getOutput().replaceAll("\\s+", " ").contains("Network to join: flnet, microbaiome, daibetes,"), help.getOutput());
 
         assertEquals(0, launcher.launch(clientInit("--network", "microbaiome")).exitCode());
-        Map<String, String> env = EnvFileHelper.read(home.resolve("clients/" + DEFAULT_NAME + "/.env"));
+        Map<String, String> env = FILE_BO.readEnv(home.resolve("clients/" + DEFAULT_NAME + "/.env"));
         assertEquals("microb-ai-net.federated-learning.net", env.get("GLOBAL_DOMAIN"));
         assertEquals("9154", env.get("GLOBAL_TCP_PORT"));
         assertEquals("ghcr.io/fedlearnnet/frontends/local-microbaiome:latest", env.get("FRONTEND_IMAGE"));

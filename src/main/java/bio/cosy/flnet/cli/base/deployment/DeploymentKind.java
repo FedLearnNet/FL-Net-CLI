@@ -14,4 +14,9 @@ public enum DeploymentKind {
     private final String bundle;
     private final String folder;
     private final String displayName;
+
+    // e.g. 'flnet client up'
+    public String command(String subcommand) {
+        return "flnet " + bundle + " " + subcommand;
+    }
 }

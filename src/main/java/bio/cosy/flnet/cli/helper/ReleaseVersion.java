@@ -20,16 +20,14 @@ public class ReleaseVersion implements Comparable<ReleaseVersion> {
             .thenComparing(ReleaseVersion::getStage)
             .thenComparingInt(ReleaseVersion::getRc);
 
-    public enum Stage {DEV, RC, RELEASE}
-
     private final int major;
     private final int minor;
     private final int patch;
-    private final Stage stage;
+    private final ReleaseStage stage;
     // number of the release candidate, 0 otherwise
     private final int rc;
 
-    private ReleaseVersion(int major, int minor, int patch, Stage stage, int rc) {
+    private ReleaseVersion(int major, int minor, int patch, ReleaseStage stage, int rc) {
         this.major = major;
         this.minor = minor;
         this.patch = patch;
@@ -46,7 +44,7 @@ public class ReleaseVersion implements Comparable<ReleaseVersion> {
         if (!matcher.matches()) {
             return Optional.empty();
         }
-        Stage stage = matcher.group(4) == null ? Stage.RELEASE : matcher.group(4).equals("dev") ? Stage.DEV : Stage.RC;
+        ReleaseStage stage = matcher.group(4) == null ? ReleaseStage.RELEASE : matcher.group(4).equals("dev") ? ReleaseStage.DEV : ReleaseStage.RC;
         return Optional.of(new ReleaseVersion(
                 Integer.parseInt(matcher.group(1)),
                 Integer.parseInt(matcher.group(2)),
@@ -56,7 +54,12 @@ public class ReleaseVersion implements Comparable<ReleaseVersion> {
     }
 
     public boolean isRelease() {
-        return stage == Stage.RELEASE;
+        return stage == ReleaseStage.RELEASE;
+    }
+
+    // 1.3.0 for 1.3.0.dev and 1.3.0.rc2
+    public ReleaseVersion release() {
+        return new ReleaseVersion(major, minor, patch, ReleaseStage.RELEASE, 0);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package bio.cosy.flnet.cli;
 
-import bio.cosy.flnet.cli.helper.EnvFileHelper;
+import bio.cosy.flnet.cli.system.FileBO;
+import bio.cosy.flnet.cli.system.ProcessBO;
 import io.quarkus.test.junit.main.Launch;
 import io.quarkus.test.junit.main.LaunchResult;
 import io.quarkus.test.junit.main.QuarkusMainLauncher;
@@ -23,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusMainTest
 class FlnetCommandTest {
+
+    private static final FileBO FILE_BO = new FileBO();
+    private static final ProcessBO PROCESS_BO = new ProcessBO();
 
     @TempDir
     Path home;
@@ -103,7 +107,7 @@ class FlnetCommandTest {
                 "--bind-ip", "0.0.0.0", "--ssl-cert", cert.toString(), "--ssl-key", key.toString(),
                 "--image-tag", "test-tag", "--frontend-image", "example/platform:custom"};
         assertEquals(0, launcher.launch(args).exitCode());
-        Map<String, String> env = EnvFileHelper.read(target.resolve(".env"));
+        Map<String, String> env = FILE_BO.readEnv(target.resolve(".env"));
         assertEquals("https://fl.example.org", env.get("DEPLOYED_ON_DOMAIN"));
         assertEquals("0.0.0.0:8250", env.get("NGINX_PORT"));
         assertEquals("ssl", env.get("COMPOSE_PROFILES"));
@@ -113,13 +117,13 @@ class FlnetCommandTest {
         assertEquals("fl.example.org:" + relayPort, env.get("PLATFORM_RELAY_ADDRESS"));
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(target.resolve(".env"))));
 
-        Map<String, String> keycloak = EnvFileHelper.read(target.resolve("env/keycloak-secrets.env"));
-        Map<String, String> learning = EnvFileHelper.read(target.resolve("env/global-learning-secrets.env"));
+        Map<String, String> keycloak = FILE_BO.readEnv(target.resolve("env/keycloak-secrets.env"));
+        Map<String, String> learning = FILE_BO.readEnv(target.resolve("env/global-learning-secrets.env"));
         assertEquals(learning.get("QUARKUS_OIDC_CREDENTIALS_SECRET"), keycloak.get("DATABASE_API_SECRET"));
         assertEquals(64, learning.get("POSTGRES_PASSWORD").length());
 
         assertEquals(0, launcher.launch(args).exitCode());
-        assertEquals(keycloak, EnvFileHelper.read(target.resolve("env/keycloak-secrets.env")));
+        assertEquals(keycloak, FILE_BO.readEnv(target.resolve("env/keycloak-secrets.env")));
     }
 
     @Test
@@ -131,7 +135,7 @@ class FlnetCommandTest {
                 "--network", "flnet", "--platform-username", "alice", "--platform-password-file", password.toString(),
                 "--domain", "https://flnet.hospital.org", "--listen", "localhost", "--port", "8250", "--image-tag", "test-tag");
         assertEquals(0, result.exitCode(), result.getErrorOutput());
-        Map<String, String> env = EnvFileHelper.read(target.resolve(".env"));
+        Map<String, String> env = FILE_BO.readEnv(target.resolve(".env"));
         assertEquals("federated-learning.net", env.get("GLOBAL_DOMAIN"));
         assertEquals("9152", env.get("GLOBAL_TCP_PORT"));
         assertEquals("ghcr.io/fedlearnnet/frontends/local-fl-net:test-tag", env.get("FRONTEND_IMAGE"));
@@ -139,7 +143,7 @@ class FlnetCommandTest {
         assertEquals("https://flnet.hospital.org", env.get("DEPLOYED_ON_ADDRESS"));
         assertEquals("true", env.get("DISABLE_AUTOMATIC_COHORT_PERMISSION_LEARNING"));
         assertTrue(Files.readString(target.resolve("nginx.conf")).contains("server_name flnet.hospital.org;"));
-        Map<String, String> secrets = EnvFileHelper.read(target.resolve("env/local-learning-secrets.env"));
+        Map<String, String> secrets = FILE_BO.readEnv(target.resolve("env/local-learning-secrets.env"));
         assertEquals("alice", secrets.get("FLNET_GLOBAL_AUTH_USERNAME"));
         assertEquals("s3cret", secrets.get("FLNET_GLOBAL_AUTH_PASSWORD"));
 
@@ -147,8 +151,8 @@ class FlnetCommandTest {
         LaunchResult reconfigure = launcher.launch("client", "init", "--no-input", "--dir", target.toString(), "--port", "9000",
                 "--frontend-image", "example/client:custom");
         assertEquals(0, reconfigure.exitCode(), reconfigure.getErrorOutput());
-        assertEquals(secrets, EnvFileHelper.read(target.resolve("env/local-learning-secrets.env")));
-        Map<String, String> reconfigured = EnvFileHelper.read(target.resolve(".env"));
+        assertEquals(secrets, FILE_BO.readEnv(target.resolve("env/local-learning-secrets.env")));
+        Map<String, String> reconfigured = FILE_BO.readEnv(target.resolve(".env"));
         assertEquals("9000", reconfigured.get("EXPOSED_PORT"));
         assertEquals("example/client:custom", reconfigured.get("FRONTEND_IMAGE"));
         assertEquals("https://flnet.hospital.org", reconfigured.get("DEPLOYED_ON_ADDRESS"));
@@ -156,13 +160,13 @@ class FlnetCommandTest {
         // a clean start destroys data and needs an explicit confirmation
         LaunchResult clean = launcher.launch("client", "init", "--no-input", "--dir", target.toString(), "--mode", "clean");
         assertEquals(2, clean.exitCode());
-        assertEquals(secrets, EnvFileHelper.read(target.resolve("env/local-learning-secrets.env")));
+        assertEquals(secrets, FILE_BO.readEnv(target.resolve("env/local-learning-secrets.env")));
     }
 
     @Test
     void createsSelfSignedCertificateDuringInit(QuarkusMainLauncher launcher, @TempDir Path dir) throws IOException {
         org.junit.jupiter.api.Assumptions.assumeTrue(
-                bio.cosy.flnet.cli.helper.ProcessHelper.probe("openssl", "version").isPresent(), "openssl required");
+                PROCESS_BO.probe("openssl", "version").isPresent(), "openssl required");
         Path target = dir.resolve("client");
         String password = Files.writeString(dir.resolve("password"), "s3cret\n").toString();
         LaunchResult result = launcher.launch("client", "init", "--no-input", "--dir", target.toString(), "--network", "daibetes",
@@ -205,7 +209,7 @@ class FlnetCommandTest {
     @Test
     void generatesStandaloneComposeFile(QuarkusMainLauncher launcher, @TempDir Path dir) throws IOException {
         org.junit.jupiter.api.Assumptions.assumeTrue(
-                bio.cosy.flnet.cli.helper.ProcessHelper.probe("docker", "compose", "version").isPresent(), "docker compose CLI required");
+                PROCESS_BO.probe("docker", "compose", "version").isPresent(), "docker compose CLI required");
         Path target = dir.resolve("client");
         Path generated = target.resolve("docker-compose.generated.yml");
 
@@ -216,7 +220,7 @@ class FlnetCommandTest {
         assertEquals(0, init.exitCode(), init.getErrorOutput());
         String resolved = Files.readString(generated);
         assertTrue(resolved.contains("name: fl-net-client"), resolved);
-        String dbPassword = EnvFileHelper.read(target.resolve("env/orch-secrets.env")).get("POSTGRES_PASSWORD");
+        String dbPassword = FILE_BO.readEnv(target.resolve("env/orch-secrets.env")).get("POSTGRES_PASSWORD");
         assertTrue(resolved.contains(dbPassword));
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(generated)));
 

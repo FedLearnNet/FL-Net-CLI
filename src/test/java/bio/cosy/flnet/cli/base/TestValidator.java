@@ -4,9 +4,9 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 
-final class TestValidator {
+public final class TestValidator {
 
-    static final Validator VALIDATOR = Validation.byDefaultProvider().configure()
+    public static final Validator VALIDATOR = Validation.byDefaultProvider().configure()
             .messageInterpolator(new ParameterMessageInterpolator())
             .buildValidatorFactory().getValidator();
 

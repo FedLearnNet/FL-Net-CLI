@@ -1,10 +1,7 @@
 package bio.cosy.flnet.cli;
 
-import bio.cosy.flnet.cli.helper.EnvFileHelper;
-import bio.cosy.flnet.cli.helper.ProcessHelper;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import bio.cosy.flnet.cli.system.FileBO;
+import bio.cosy.flnet.cli.system.ProcessBO;
 import io.quarkus.test.junit.main.LaunchResult;
 import io.quarkus.test.junit.main.QuarkusMainLauncher;
 import io.quarkus.test.junit.main.QuarkusMainTest;
@@ -14,6 +11,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -36,7 +36,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -55,6 +54,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @QuarkusMainTest
 @Tag("e2e")
 class EndToEndTest {
+
+    private static final FileBO FILE_BO = new FileBO();
+    private static final ProcessBO PROCESS_BO = new ProcessBO();
 
     /**
      * Readiness checks that cannot be UP in this setup: the client runs without federation, so its WebSocket
@@ -90,9 +92,9 @@ class EndToEndTest {
 
     @Test
     void setsUpPullsStartsAndCleansPlatformAndClient(QuarkusMainLauncher launcher) throws Exception {
-        assumeTrue(ProcessHelper.probe("docker", "compose", "version").isPresent(), "docker compose required");
-        assumeTrue(ProcessHelper.probe("docker", "info", "--format", "{{.ServerVersion}}").isPresent(), "running docker daemon required");
-        assumeTrue(ProcessHelper.probe("openssl", "version").isPresent(), "openssl required");
+        assumeTrue(PROCESS_BO.probe("docker", "compose", "version").isPresent(), "docker compose required");
+        assumeTrue(PROCESS_BO.probe("docker", "info", "--format", "{{.ServerVersion}}").isPresent(), "running docker daemon required");
+        assumeTrue(PROCESS_BO.probe("openssl", "version").isPresent(), "openssl required");
         this.launcher = launcher;
 
         int platformPort = freePort();
@@ -100,7 +102,7 @@ class EndToEndTest {
         int clientPort = freePort();
         Path cert = certificates.resolve("fullchain.pem");
         Path key = certificates.resolve("privkey.pem");
-        assertEquals(0, ProcessHelper.runInteractive(certificates, List.of("openssl", "req", "-x509", "-newkey", "rsa:2048",
+        assertEquals(0, PROCESS_BO.runInteractive(certificates, List.of("openssl", "req", "-x509", "-newkey", "rsa:2048",
                 "-nodes", "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
                 "-keyout", key.toString(), "-out", cert.toString())), "self-signed certificate for the relay");
 
@@ -118,10 +120,10 @@ class EndToEndTest {
                 "--listen", "localhost", "--port", String.valueOf(clientPort), "--image-tag", imageTag);
         Path platformDir = home.resolve("platforms").resolve(name);
         Path clientDir = home.resolve("clients").resolve(name);
-        assertEquals("127.0.0.1:" + platformPort, EnvFileHelper.read(platformDir.resolve(".env")).get("NGINX_PORT"));
-        assertEquals(String.valueOf(clientPort), EnvFileHelper.read(clientDir.resolve(".env")).get("EXPOSED_PORT"));
-        assertEquals(imageTag, EnvFileHelper.read(platformDir.resolve(".env")).get("IMAGE_TAG"));
-        assertEquals(imageTag, EnvFileHelper.read(clientDir.resolve(".env")).get("IMAGE_TAG"));
+        assertEquals("127.0.0.1:" + platformPort, FILE_BO.readEnv(platformDir.resolve(".env")).get("NGINX_PORT"));
+        assertEquals(String.valueOf(clientPort), FILE_BO.readEnv(clientDir.resolve(".env")).get("EXPOSED_PORT"));
+        assertEquals(imageTag, FILE_BO.readEnv(platformDir.resolve(".env")).get("IMAGE_TAG"));
+        assertEquals(imageTag, FILE_BO.readEnv(clientDir.resolve(".env")).get("IMAGE_TAG"));
 
         // 2. pull (nothing runs yet, so nothing is restarted) and start
         flnet("platform", "pull", "--no-input", "--name", name);
@@ -223,11 +225,11 @@ class EndToEndTest {
             throws InterruptedException {
         String last = "no response";
         while (Instant.now().isBefore(deadline)) {
-            String container = ProcessHelper.output("docker", "ps", "-q", "--filter", "label=com.docker.compose.project=" + project,
+            String container = PROCESS_BO.output("docker", "ps", "-q", "--filter", "label=com.docker.compose.project=" + project,
                     "--filter", "label=com.docker.compose.service=" + service).orElse("").strip();
             if (!container.isEmpty()) {
                 // without -f: a 503 still has the checks in the body
-                last = ProcessHelper.output("docker", "exec", container, "curl", "-sS", "http://localhost:8080" + path).orElse("curl failed");
+                last = PROCESS_BO.output("docker", "exec", container, "curl", "-sS", "http://localhost:8080" + path).orElse("curl failed");
                 if (healthy(last, ignored)) {
                     return;
                 }
@@ -267,7 +269,7 @@ class EndToEndTest {
     }
 
     private static void leftovers(String what, String project, List<String> command, List<String> failures) {
-        String ids = ProcessHelper.output(command.toArray(String[]::new)).orElse("").strip();
+        String ids = PROCESS_BO.output(command.toArray(String[]::new)).orElse("").strip();
         if (!ids.isEmpty()) {
             failures.add(what + " of " + project + " left: " + ids.replace('\n', ' '));
         }

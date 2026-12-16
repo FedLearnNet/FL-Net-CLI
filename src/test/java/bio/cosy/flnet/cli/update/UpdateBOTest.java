@@ -1,18 +1,16 @@
 package bio.cosy.flnet.cli.update;
 
 import bio.cosy.flnet.cli.helper.ReleaseVersion;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class UpdateBOTest {
 
-    private static final List<UpdateBO.Release> RELEASES = UpdateBO.parse(json("""
+    private static final List<ReleaseVersion> RELEASES = UpdateBO.parse(json("""
             [
               {"tag_name": "latest", "prerelease": true, "html_url": "u/latest"},
               {"tag_name": "1.1.0.rc0", "prerelease": true, "html_url": "u/1.1.0.rc0"},
@@ -26,7 +24,7 @@ class UpdateBOTest {
     @Test
     void skipsDraftsAndRollingBuild() {
         assertEquals(List.of("1.1.0.rc0", "1.0.1", "1.0.0", "0.0.2"),
-                RELEASES.stream().map(r -> r.version().toString()).toList());
+                RELEASES.stream().map(ReleaseVersion::toString).toList());
     }
 
     @Test
@@ -59,7 +57,7 @@ class UpdateBOTest {
 
     private static String newer(String current, boolean candidates) {
         return UpdateBO.newer(RELEASES, ReleaseVersion.parse(current), candidates)
-                .map(r -> r.version().toString())
+                .map(ReleaseVersion::toString)
                 .orElse(null);
     }
 

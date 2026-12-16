@@ -38,6 +38,10 @@ public interface FLNetCliConfig {
 
     UpdateSettings update();
 
+    DindSettings dind();
+
+    KubernetesSettings kubernetes();
+
     interface NetworkSettings {
 
         @NotBlank(message = "Every network needs a name.")
@@ -90,19 +94,41 @@ public interface FLNetCliConfig {
         String generatedFile();
     }
 
-    interface ClientSettings {
+    interface DindSettings {
+        @NotBlank
+        String image();
+    }
+
+    interface KubernetesSettings {
+        // kubectl context; default the current one
+        Optional<String> context();
+
+        @NotBlank
+        String storage();
+
+        Optional<String> storageClass();
+
+        // ClusterIP or LoadBalancer; default LoadBalancer unless every port is bound to 127.0.0.1
+        Optional<String> serviceType();
+    }
+
+    // what client and platform have in common
+    interface DeploymentSettings {
 
         String projectName();
-
-        String defaultNetwork();
 
         @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
         int port();
 
+        String keycloakAdminUsername();
+    }
+
+    interface ClientSettings extends DeploymentSettings {
+
+        String defaultNetwork();
+
         @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
         int customRelayPort();
-
-        String keycloakAdminUsername();
 
         PermissionSettings permission();
 
@@ -124,24 +150,17 @@ public interface FLNetCliConfig {
         int days();
     }
 
-    interface PlatformSettings {
-
-        String projectName();
+    interface PlatformSettings extends DeploymentSettings {
 
         String domain();
 
         String bindIp();
 
         @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
-        int port();
-
-        @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
         int relayPort();
 
         @Positive(message = "At least one client is required to start a learning.")
         int minClients();
-
-        String keycloakAdminUsername();
     }
 
     interface UpdateSettings {
@@ -154,6 +173,7 @@ public interface FLNetCliConfig {
         String installUrl();
     }
 
+    // defaults of the 'flnet tool create' options, read there through the help bundle; mapped so they are known keys
     interface ToolSettings {
 
         String sdkVersion();
