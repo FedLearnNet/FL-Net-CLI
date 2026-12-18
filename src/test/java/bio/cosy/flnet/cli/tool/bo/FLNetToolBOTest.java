@@ -126,7 +126,8 @@ class FLNetToolBOTest {
         FLNetTool flower = flowerTool(dir.resolve("flower"));
         toolBO.generate(flower, false);
         String flowerRequirements = Files.readString(dir.resolve("flower/requirements.txt"));
-        assertTrue(flowerRequirements.contains("flwr>="));
+        assertTrue(flowerRequirements.contains("flwr==1.44.0"));
+        assertTrue(Files.readString(dir.resolve("flower/flower_app/pyproject.toml")).contains("\"flwr==1.44.0\""));
 
         FLNetTool flNet = toolBO.create("Fed Mean");
         flNet.setToolType(ToolType.ANALYSIS);
