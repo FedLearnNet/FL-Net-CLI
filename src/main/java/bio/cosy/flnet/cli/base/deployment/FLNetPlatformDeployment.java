@@ -62,7 +62,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         Map<Integer, String> ports = new LinkedHashMap<>();
         ports.put(nginxPort, getBindIp());
         ports.put(relayPort, ALL_INTERFACES);
-        // orch-api publishes the Flower SuperLink on this port while a training with a Flower tool runs
+        // the relay's Flower proxy, which clients' controllers pass their Flower SuperNodes' requests to
         ports.put(flowerPort, ALL_INTERFACES);
         return ports;
     }
@@ -198,7 +198,9 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         put(env, PlatformEnv.EXPOSED_RELAY_TCP_PORT, ALL_INTERFACES + ":" + relayPort);
         // derived from domain and relay port, so fromEnv does not read it back
         put(env, PlatformEnv.PLATFORM_RELAY_ADDRESS, domain.host() + ":" + relayPort);
-        put(env, PlatformEnv.FLOWER_SUPERLINK_ADDRESS, domain.host() + ":" + flowerPort);
+        put(env, PlatformEnv.EXPOSED_RELAY_FLOWER_PORT, ALL_INTERFACES + ":" + flowerPort);
+        // derived from domain and Flower port, so fromEnv does not read it back
+        put(env, PlatformEnv.FLOWER_RELAY_ADDRESS, domain.host() + ":" + flowerPort);
         put(env, PlatformEnv.MIN_CLIENTS_NEEDED_FOR_LEARNING, minClients);
         putSslEnv(env, null);
         put(env, PlatformEnv.PLATFORM_AGGREGATOR_ENABLED, platformAggregatorEnabled);
@@ -218,7 +220,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         setBindIp(hostOf(PlatformEnv.NGINX_PORT.in(env), getBindIp()));
         nginxPort = portOf(PlatformEnv.NGINX_PORT.in(env), nginxPort);
         relayPort = portOf(PlatformEnv.EXPOSED_RELAY_TCP_PORT.in(env), relayPort);
-        flowerPort = portOf(PlatformEnv.FLOWER_SUPERLINK_ADDRESS.in(env), flowerPort);
+        flowerPort = portOf(PlatformEnv.EXPOSED_RELAY_FLOWER_PORT.in(env), flowerPort);
         minClients = intOr(PlatformEnv.MIN_CLIENTS_NEEDED_FOR_LEARNING.in(env), minClients);
         platformAggregatorEnabled = bool(PlatformEnv.PLATFORM_AGGREGATOR_ENABLED.in(env), platformAggregatorEnabled);
         sapbertEnabled = bool(PlatformEnv.EMBEDDING_ENABLED.in(env), sapbertEnabled);
