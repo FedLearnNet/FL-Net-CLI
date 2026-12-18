@@ -1,6 +1,6 @@
 package bio.cosy.flnet.cli.base.deployment;
 
-import bio.cosy.flnet.cli.base.env.CommonSecretEnv;
+import bio.cosy.flnet.cli.base.env.SecretEnv;
 import jakarta.validation.constraints.AssertTrue;
 import lombok.Getter;
 import lombok.Setter;
@@ -62,30 +62,30 @@ public class SmtpConfig {
         if (!isEnabled()) {
             return env;
         }
-        env.put(CommonSecretEnv.SMTP_HOST.key(), host);
-        env.put(CommonSecretEnv.SMTP_PORT.key(), String.valueOf(port));
-        env.put(CommonSecretEnv.SMTP_FROM.key(), from);
-        env.put(CommonSecretEnv.SMTP_AUTH.key(), String.valueOf(isAuth()));
-        env.put(CommonSecretEnv.SMTP_USER.key(), isAuth() ? user : "");
-        env.put(CommonSecretEnv.SMTP_PASSWORD.key(), isAuth() ? password : "");
-        env.put(CommonSecretEnv.SMTP_STARTTLS.key(), String.valueOf(tls == SmtpTls.STARTTLS));
-        env.put(CommonSecretEnv.SMTP_SSL.key(), String.valueOf(tls == SmtpTls.SSL));
+        env.put(SecretEnv.SMTP_HOST.name(), host);
+        env.put(SecretEnv.SMTP_PORT.name(), String.valueOf(port));
+        env.put(SecretEnv.SMTP_FROM.name(), from);
+        env.put(SecretEnv.SMTP_AUTH.name(), String.valueOf(isAuth()));
+        env.put(SecretEnv.SMTP_USER.name(), isAuth() ? user : "");
+        env.put(SecretEnv.SMTP_PASSWORD.name(), isAuth() ? password : "");
+        env.put(SecretEnv.SMTP_STARTTLS.name(), String.valueOf(tls == SmtpTls.STARTTLS));
+        env.put(SecretEnv.SMTP_SSL.name(), String.valueOf(tls == SmtpTls.SSL));
         return env;
     }
 
     public void fromEnv(Map<String, String> env) {
-        host = blankToNull(CommonSecretEnv.SMTP_HOST.in(env));
-        if ("true".equals(CommonSecretEnv.SMTP_SSL.in(env))) {
+        host = blankToNull(env.get(SecretEnv.SMTP_HOST.name()));
+        if ("true".equals(env.get(SecretEnv.SMTP_SSL.name()))) {
             tls = SmtpTls.SSL;
-        } else if ("false".equals(CommonSecretEnv.SMTP_STARTTLS.in(env))) {
+        } else if ("false".equals(env.get(SecretEnv.SMTP_STARTTLS.name()))) {
             tls = SmtpTls.NONE;
         } else {
             tls = SmtpTls.STARTTLS;
         }
-        port = BaseFLNetDeployableInstance.intOr(CommonSecretEnv.SMTP_PORT.in(env), tls.getDefaultPort());
-        from = blankToNull(CommonSecretEnv.SMTP_FROM.in(env));
-        user = blankToNull(CommonSecretEnv.SMTP_USER.in(env));
-        password = blankToNull(CommonSecretEnv.SMTP_PASSWORD.in(env));
+        port = BaseFLNetDeployableInstance.intOr(env.get(SecretEnv.SMTP_PORT.name()), tls.getDefaultPort());
+        from = blankToNull(env.get(SecretEnv.SMTP_FROM.name()));
+        user = blankToNull(env.get(SecretEnv.SMTP_USER.name()));
+        password = blankToNull(env.get(SecretEnv.SMTP_PASSWORD.name()));
     }
 
     private static String blankToNull(String value) {

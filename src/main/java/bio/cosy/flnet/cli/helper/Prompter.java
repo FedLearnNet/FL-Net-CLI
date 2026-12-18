@@ -1,6 +1,10 @@
 package bio.cosy.flnet.cli.helper;
 
+import bio.cosy.flnet.cli.system.FileBO;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 
 import java.io.BufferedReader;
 import java.io.Console;
@@ -18,38 +22,34 @@ import java.util.stream.Collectors;
 @Singleton
 public class Prompter {
 
-    public interface Validator extends Function<String, String> {
-        Validator ANY = value -> null;
-        Validator NOT_EMPTY = value -> value.isBlank() ? "A value is required." : null;
-    }
+    @Inject
+    FileBO fileBO;
 
-    private boolean interactive = hasTerminal();
+    @Inject
+    Validator validator;
+
+    private boolean interactive = ConsoleHelper.isTerminal();
     private boolean assumeYes;
     private BufferedReader reader;
 
     public void configure(InteractionOptions options) {
-        interactive = !options.noInput && hasTerminal();
+        interactive = !options.noInput && ConsoleHelper.isTerminal();
         assumeYes = options.yes;
-    }
-
-    private static boolean hasTerminal() {
-        Console console = System.console();
-        return console != null && console.isTerminal();
     }
 
     public boolean isInteractive() {
         return interactive;
     }
 
-    public String text(String flag, String given, String question, String def, Validator validator) {
+    public String text(String flag, String given, String question, String def, PromptValidator rule) {
         if (given != null) {
-            return validated(flag, given.trim(), validator);
+            return validated(flag, given.trim(), rule);
         }
         if (!interactive) {
             if (def == null) {
                 throw CliException.usage("Missing value for " + flag + " (required when running without interactive input).");
             }
-            return validated(flag, def, validator);
+            return validated(flag, def, rule);
         }
         while (true) {
             String suffix = def == null || def.isEmpty() ? "" : " [" + def + "]";
@@ -57,7 +57,7 @@ public class Prompter {
             if (answer.isEmpty() && def != null) {
                 answer = def;
             }
-            String error = validator.apply(answer);
+            String error = rule.apply(answer);
             if (error == null) {
                 return answer;
             }
@@ -65,38 +65,32 @@ public class Prompter {
         }
     }
 
-    public int integer(String flag, Integer given, String question, int def, int min) {
-        String value = text(flag, given == null ? null : String.valueOf(given), question, String.valueOf(def), input -> {
-            try {
-                return Integer.parseInt(input) < min ? "Must be at least " + min + "." : null;
-            } catch (NumberFormatException e) {
-                return "'" + input + "' is not a whole number.";
-            }
-        });
-        return Integer.parseInt(value);
+    // rule: one of a whole number property, which checks the number first
+    public int integer(String flag, Integer given, String question, int def, PromptValidator rule) {
+        return Integer.parseInt(text(flag, given == null ? null : String.valueOf(given), question, String.valueOf(def), rule));
     }
 
     /**
-     * Resolves a yes/no decision, preferring a value supplied on the command line
-     * and only prompting the user when none was given.
-     * <p>
-     * Resolution order:
-     * <ol>
-     *   <li>If {@code given} is non-null, it is returned immediately without prompting.</li>
-     *   <li>Otherwise, if running non-interactively, {@code def} is returned.</li>
-     *   <li>Otherwise, the user is asked on the console until they enter a valid answer;
-     *       an empty answer selects {@code def}.</li>
-     * </ol>
-     *
-     * @param flag     the command-line flag this decision corresponds to (e.g. {@code "--federation"}),
-     *                 used to identify the option
-     * @param given    the value supplied on the command line, or {@code null} if the user did not pass one
-     * @param question the question shown to the user in interactive mode
-     * @param def      the default answer, used when the user presses Enter or when running non-interactively;
-     *                 also determines the prompt hint
-     * @return {@code given} if it was supplied, otherwise the user's answer in interactive mode,
-     *         or {@code def} in non-interactive mode
+     * The constraints of a property of the model, e.g. @Range of a port; a whole number property first needs a number.
      */
+    public PromptValidator rule(Object model, String property) {
+        Class<?> type = validator.getConstraintsForClass(model.getClass()).getConstraintsForProperty(property).getElementClass();
+        boolean number = type == int.class || type == Integer.class;
+        return input -> {
+            Object value = input;
+            if (number) {
+                try {
+                    value = Integer.parseInt(input.strip());
+                } catch (NumberFormatException e) {
+                    return "'" + input + "' is not a whole number.";
+                }
+            }
+            return validator.validateValue(model.getClass(), property, value).stream()
+                    .map(ConstraintViolation::getMessage).sorted().findFirst().orElse(null);
+        };
+    }
+
+    // given, else def without a terminal, else asked
     public boolean confirm(String flag, Boolean given, String question, boolean def) {
         if (given != null) {
             return given;
@@ -141,10 +135,10 @@ public class Prompter {
     }
 
     public <T> T choice(String flag, String given, String question, Map<String, T> options, String defKey) {
-        Validator validator = value -> options.containsKey(value.toLowerCase(Locale.ROOT)) ? null
+        PromptValidator known = value -> options.containsKey(value.toLowerCase(Locale.ROOT)) ? null
                 : "Choose one of: " + String.join(", ", options.keySet()) + ".";
         String choices = options.keySet().stream().collect(Collectors.joining("/"));
-        String key = text(flag, given, question + " (" + choices + ")", defKey, validator);
+        String key = text(flag, given, question + " (" + choices + ")", defKey, known);
         return options.get(key.toLowerCase(Locale.ROOT));
     }
 
@@ -155,13 +149,11 @@ public class Prompter {
     }
 
     public String secret(String fileFlag, java.nio.file.Path file, String envVar, String question) {
-        try {
-            if (file != null) {
-                String value = java.nio.file.Files.readString(file, StandardCharsets.UTF_8).strip();
-                return validated(fileFlag, value, Validator.NOT_EMPTY);
+        if (file != null) {
+            if (!fileBO.isFile(file)) {
+                throw CliException.usage("Cannot read " + fileFlag + " '" + file + "': no such file.");
             }
-        } catch (IOException e) {
-            throw CliException.usage("Cannot read " + fileFlag + " '" + file + "': " + e.getMessage());
+            return validated(fileFlag, fileBO.read(file).strip(), PromptValidator.NOT_EMPTY);
         }
         return secret(envVar, question, "pass " + fileFlag + " or set " + envVar);
     }
@@ -192,8 +184,9 @@ public class Prompter {
         }
     }
 
-    private String validated(String flag, String value, Validator validator) {
-        String error = validator.apply(value);
+    // a value given as flag or read from a file
+    public String validated(String flag, String value, PromptValidator rule) {
+        String error = rule.apply(value);
         if (error != null) {
             throw CliException.usage("Invalid value for " + flag + ": " + error);
         }
@@ -201,8 +194,7 @@ public class Prompter {
     }
 
     private String readLine(String prompt) {
-        System.out.print(prompt);
-        System.out.flush();
+        ConsoleHelper.prompt(prompt);
         try {
             if (reader == null) {
                 reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));

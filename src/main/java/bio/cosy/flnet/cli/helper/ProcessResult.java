@@ -15,6 +15,13 @@ public class ProcessResult {
         return code != 0;
     }
 
+    // what: e.g. "Dumping keycloak of keycloak-db"
+    public void requireSuccess(String what) {
+        if (failed()) {
+            throw new CliException(what + " failed: " + reason(), code);
+        }
+    }
+
     // last line of the error output, usually the reason
     public String reason() {
         return error.lines().map(String::strip).filter(line -> !line.isEmpty()).reduce((first, second) -> second)

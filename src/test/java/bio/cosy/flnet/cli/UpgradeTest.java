@@ -1,6 +1,6 @@
 package bio.cosy.flnet.cli;
 
-import bio.cosy.flnet.cli.helper.EnvFileHelper;
+import bio.cosy.flnet.cli.system.FileBO;
 import io.quarkus.test.junit.main.LaunchResult;
 import io.quarkus.test.junit.main.QuarkusMainLauncher;
 import io.quarkus.test.junit.main.QuarkusMainTest;
@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // the refusals of 'flnet upgrade'; they come before anything touches docker
 @QuarkusMainTest
 class UpgradeTest {
+
+    private static final FileBO FILE_BO = new FileBO();
 
     @TempDir
     Path home;
@@ -43,7 +45,7 @@ class UpgradeTest {
 
     @Test
     void initRecordsWhereAndWhatTheDeploymentIs() {
-        Map<String, String> env = EnvFileHelper.read(client.resolve(".env"));
+        Map<String, String> env = FILE_BO.readEnv(client.resolve(".env"));
         assertEquals("client", env.get("FLNET_DEPLOYMENT_KIND"));
         assertEquals(client.toString(), env.get("FLNET_DEPLOYMENT_DIR"));
     }

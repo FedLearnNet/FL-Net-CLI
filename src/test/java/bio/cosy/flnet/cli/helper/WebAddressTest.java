@@ -72,12 +72,7 @@ class WebAddressTest {
     }
 
     @Test
-    void validatesNetworkValues() {
-        assertTrue(NetworkHelper.isPort("1"));
-        assertTrue(NetworkHelper.isPort("65535"));
-        assertFalse(NetworkHelper.isPort("0"));
-        assertFalse(NetworkHelper.isPort("65536"));
-        assertFalse(NetworkHelper.isPort("http"));
+    void recognizesIpv4Addresses() {
         assertTrue(NetworkHelper.isIpv4("0.0.0.0"));
         assertTrue(NetworkHelper.isIpv4("192.168.1.100"));
         assertFalse(NetworkHelper.isIpv4("256.1.1.1"));

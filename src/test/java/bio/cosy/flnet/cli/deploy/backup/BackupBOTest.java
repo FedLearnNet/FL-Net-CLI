@@ -1,12 +1,12 @@
 package bio.cosy.flnet.cli.deploy.backup;
 
 import bio.cosy.flnet.cli.base.deployment.FLNetClientDeployment;
-import bio.cosy.flnet.cli.helper.DirectoryHelper;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import bio.cosy.flnet.cli.system.FileBO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BackupBOTest {
 
+    private static final FileBO FILE_BO = new FileBO();
+
     @TempDir
     Path directory;
 
@@ -32,6 +34,7 @@ class BackupBOTest {
     void setUp() throws IOException {
         backupBO = new BackupBO();
         backupBO.objectMapper = objectMapper;
+        backupBO.fileBO = FILE_BO;
         Path deployment = Files.createDirectories(directory.resolve("client"));
         Files.writeString(deployment.resolve(".env"), "IMAGE_TAG=1.4.0\n");
         Files.writeString(deployment.resolve("docker-compose.yml"), "services: {}\n");
@@ -49,7 +52,7 @@ class BackupBOTest {
                   "nginx": {}
                 }}""";
 
-        List<DatabaseDump> databases = BackupBO.databasesOf(objectMapper.readTree(config));
+        List<DatabaseDump> databases = BackupHelper.databasesOf(objectMapper.readTree(config));
 
         assertEquals(List.of(
                 new DatabaseDump("local-learning-api-db", "user", "llm", "local-learning-api-db.sql"),
@@ -61,20 +64,20 @@ class BackupBOTest {
         writeBackup("broken", false);
         writeBackup("good", true);
         // a folder of create-backup.sh has no manifest and is left alone
-        Files.createDirectories(backupBO.backupsDir(client).resolve("backup_2026-01-01_00-00-00"));
+        Files.createDirectories(BackupHelper.backupsDir(client).resolve("backup_2026-01-01_00-00-00"));
 
         backupBO.removeIncomplete(client);
 
-        assertFalse(Files.exists(backupBO.backupsDir(client).resolve("broken")));
-        assertTrue(Files.exists(backupBO.backupsDir(client).resolve("good")));
-        assertTrue(Files.exists(backupBO.backupsDir(client).resolve("backup_2026-01-01_00-00-00")));
+        assertFalse(Files.exists(BackupHelper.backupsDir(client).resolve("broken")));
+        assertTrue(Files.exists(BackupHelper.backupsDir(client).resolve("good")));
+        assertTrue(Files.exists(BackupHelper.backupsDir(client).resolve("backup_2026-01-01_00-00-00")));
     }
 
     @Test
     void manifestRoundTrip() throws IOException {
         writeBackup("good", true);
 
-        DeploymentBackup loaded = backupBO.load(backupBO.backupsDir(client).resolve("good"));
+        DeploymentBackup loaded = backupBO.load(BackupHelper.backupsDir(client).resolve("good"));
 
         assertEquals("good", loaded.getName());
         assertEquals("1.4.0", loaded.getVersion());
@@ -92,7 +95,7 @@ class BackupBOTest {
         Files.writeString(client.resolve("updates/state.json"), "{}");
         Path target = directory.resolve("copy");
 
-        DirectoryHelper.copy(client.getDirectory(), target, List.of(BaseBackupBO.DIRECTORY, BaseBackupBO.UPDATES_DIRECTORY));
+        FILE_BO.copyTree(client.getDirectory(), target, List.of(BackupHelper.DIRECTORY, BackupBO.UPDATES_DIRECTORY));
 
         assertEquals("PASSWORD=x\n", Files.readString(target.resolve("env/secrets.env")));
         assertTrue(Files.exists(target.resolve(".env")));
@@ -101,7 +104,7 @@ class BackupBOTest {
     }
 
     private void writeBackup(String name, boolean complete) throws IOException {
-        Path backup = Files.createDirectories(backupBO.backupsDir(client).resolve(name));
+        Path backup = Files.createDirectories(BackupHelper.backupsDir(client).resolve(name));
         DeploymentBackup manifest = new DeploymentBackup();
         manifest.setName(name);
         manifest.setCreatedAt(Date.from(Instant.parse("2026-11-25T10:00:00Z")));

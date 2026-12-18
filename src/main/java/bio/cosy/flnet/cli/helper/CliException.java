@@ -2,6 +2,7 @@ package bio.cosy.flnet.cli.helper;
 
 public class CliException extends RuntimeException {
 
+    public static final int FAILURE = 1;
     public static final int USAGE = 2;
     public static final int ENVIRONMENT = 3;
     public static final int ABORTED = 130;
@@ -9,7 +10,7 @@ public class CliException extends RuntimeException {
     private final int exitCode;
 
     public CliException(String message) {
-        this(message, 1);
+        this(message, FAILURE);
     }
 
     public CliException(String message, int exitCode) {

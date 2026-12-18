@@ -12,6 +12,8 @@ public enum CommonEnv implements EnvVariable {
     FLNET_INSTANCE_NAME("Name of this instance in flnet (--name)"),
     FLNET_DEPLOYMENT_KIND("'client' or 'platform'; tells the updater which flnet commands apply"),
     FLNET_DEPLOYMENT_DIR("Host path of this deployment; orch-api mounts it at the same path into the updater"),
+    FLNET_RUNTIME("Where the services run: docker (this machine), dind (own Docker daemon in a container) or kubernetes (one pod per service)"),
+    FLNET_VERSION("flnet release whose migrations this deployment has; 'flnet <kind> migrate' runs the newer ones"),
     IMAGE_TAG("Tag of the FL-Net images: 'latest' (main), 'staging' (develop) or a release version"),
     FRONTEND_IMAGE("Docker image of the web frontend"),
     TOOL_REGISTRY("host[:port] of the platform hosted registry tools are pulled from without login"),

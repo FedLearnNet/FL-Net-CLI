@@ -2,11 +2,12 @@ package bio.cosy.flnet.cli.deploy.backup;
 
 import bio.cosy.flnet.cli.base.deployment.FLNetClientDeployment;
 import bio.cosy.flnet.cli.helper.CliException;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import bio.cosy.flnet.cli.system.FileBO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,23 +24,25 @@ class RestoreBOTest {
     Path directory;
 
     private final ObjectMapper objectMapper = new JsonMapper();
-    private RestoreBO restoreBO;
+    private BackupBO restoreBO;
     private FLNetClientDeployment client;
 
     @BeforeEach
     void setUp() throws IOException {
-        restoreBO = new RestoreBO();
+        restoreBO = new BackupBO();
         restoreBO.objectMapper = objectMapper;
+        restoreBO.fileBO = new FileBO();
         Path deployment = Files.createDirectories(directory.resolve("client"));
         Files.writeString(deployment.resolve(".env"), "IMAGE_TAG=1.4.0\n");
         Files.writeString(deployment.resolve("docker-compose.yml"), "services: {}\n");
         client = new FLNetClientDeployment();
         client.setDirectory(deployment);
+        client.setInitialized(true);
     }
 
     @Test
     void neverRestoresAnIncompleteBackup() throws IOException {
-        Path backup = Files.createDirectories(restoreBO.backupsDir(client).resolve("broken"));
+        Path backup = Files.createDirectories(BackupHelper.backupsDir(client).resolve("broken"));
         DeploymentBackup manifest = new DeploymentBackup();
         manifest.setName("broken");
         manifest.setDatabases(List.of());
@@ -54,7 +57,7 @@ class RestoreBOTest {
     @Test
     void neverRestoresDatabasesOfANewerVersion() throws IOException {
         client.useImageTag("1.4.0");
-        Path backup = Files.createDirectories(restoreBO.backupsDir(client).resolve("newer"));
+        Path backup = Files.createDirectories(BackupHelper.backupsDir(client).resolve("newer"));
         DeploymentBackup manifest = new DeploymentBackup();
         manifest.setName("newer");
         manifest.setVersion("1.5.0");

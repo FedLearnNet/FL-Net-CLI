@@ -3,10 +3,9 @@ package bio.cosy.flnet.cli.base;
 import bio.cosy.flnet.cli.base.deployment.*;
 import bio.cosy.flnet.cli.base.env.CommonEnv;
 import bio.cosy.flnet.cli.helper.CliException;
-import bio.cosy.flnet.cli.helper.EnvFileHelper;
 import bio.cosy.flnet.cli.helper.NetworkHelper;
 import bio.cosy.flnet.cli.helper.WebAddress;
-import bio.cosy.flnet.cli.platform.config.PersistentPlatformConfig;
+import bio.cosy.flnet.cli.system.FileBO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,12 +21,13 @@ import java.util.Set;
 import static bio.cosy.flnet.cli.base.TestValidator.VALIDATOR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FLNetDeploymentModelTest {
+
+    private static final FileBO FILE_BO = new FileBO();
 
     @Test
     void modelAndPromptIpv4ValidationAgree() {
@@ -34,20 +35,20 @@ class FLNetDeploymentModelTest {
         FLNetPlatformDeployment platform = new FLNetPlatformDeployment();
         for (String ip : List.of("0.0.0.0", "127.0.0.1", "192.168.1.100", "255.255.255.255")) {
             assertTrue(NetworkHelper.isIpv4(ip), ip);
-            assertTrue(VALIDATOR.validateValue(PersistentPlatformConfig.class, "bindIp", ip).isEmpty(), ip);
-            client.setListen(ip);
+            assertTrue(VALIDATOR.validateValue(FLNetPlatformDeployment.class, "bindIp", ip).isEmpty(), ip);
+            client.setBindIp(ip);
             assertTrue(VALIDATOR.validateProperty(client, "bindIp").isEmpty(), ip);
         }
         for (String ip : List.of("1.2.3", "8250", "010.0.0.1", "256.1.1.1", "::1", "1.2.3.4.", "", "１.2.3.4")) {
             assertFalse(NetworkHelper.isIpv4(ip), ip);
-            assertFalse(VALIDATOR.validateValue(PersistentPlatformConfig.class, "bindIp", ip).isEmpty(), ip);
-            client.setListen(ip);
+            assertFalse(VALIDATOR.validateValue(FLNetPlatformDeployment.class, "bindIp", ip).isEmpty(), ip);
+            client.setBindIp(ip);
             assertFalse(VALIDATOR.validateProperty(client, "bindIp").isEmpty(), ip);
         }
-        client.setListen("localhost");
+        client.setBindIp("localhost");
         platform.setBindIp("localhost");
         assertTrue(VALIDATOR.validateProperty(client, "bindIp").isEmpty());
-        assertTrue(VALIDATOR.validateProperty(platform, "config.bindIp").isEmpty());
+        assertTrue(VALIDATOR.validateProperty(platform, "bindIp").isEmpty());
     }
 
     @Test
@@ -56,14 +57,14 @@ class FLNetDeploymentModelTest {
         for (int port : new int[]{1, 65535}) {
             client.setPort(port);
             client.setPlatformRelayPort(port);
-            assertTrue(VALIDATOR.validateProperty(client, "ports").isEmpty());
+            assertTrue(VALIDATOR.validateProperty(client, "port").isEmpty());
             assertTrue(VALIDATOR.validateProperty(client, "platformRelayPort").isEmpty());
         }
         for (int port : new int[]{0, 65536}) {
             client.setPort(port);
             client.setPlatformRelayPort(port);
             assertEquals("Ports must be between 1 and 65535.",
-                    VALIDATOR.validateProperty(client, "ports").iterator().next().getMessage());
+                    VALIDATOR.validateProperty(client, "port").iterator().next().getMessage());
             assertEquals("The platform relay port must be between 1 and 65535.",
                     VALIDATOR.validateProperty(client, "platformRelayPort").iterator().next().getMessage());
         }
@@ -103,7 +104,7 @@ class FLNetDeploymentModelTest {
     void clientValidationCollectsAllProblems() {
         FLNetClientDeployment client = client();
         client.setName("Site_A");
-        client.setListen("example.org");
+        client.setBindIp("example.org");
         client.useSsl(SslSource.PROVIDED, Path.of("c.pem"), Path.of("k.pem"));
         client.setPlatformUsername(null);
         client.setAutoMetrics(AutoAccess.ALL);
@@ -119,25 +120,25 @@ class FLNetDeploymentModelTest {
         String password = keycloak.remove("KC_DB_PASSWORD");
         keycloak.put("KC_BOOTSTRAP_ADMIN_USERNAME", " ");
         client.fromSecretFiles(files);
-        assertEquals(password, client.getKeycloakDbPassword());
+        assertEquals(password, client.secret(GeneratedSecret.KEYCLOAK_DB_PASSWORD));
         assertEquals("keycloak-admin", client.getKeycloakAdminUsername());
         assertTrue(client.hasSecrets());
 
         FLNetPlatformDeployment platform = new FLNetPlatformDeployment();
         platform.setKeycloakAdminUsername("platform-admin");
         platform.fromSecretFiles(files);
-        assertNull(platform.getKeycloakDbPassword());
+        assertNull(platform.secret(GeneratedSecret.KEYCLOAK_DB_PASSWORD));
         assertEquals("platform-admin", platform.getKeycloakAdminUsername());
         assertFalse(platform.hasSecrets());
 
         keycloak.put("KC_DB_PASSWORD", "current-password");
         client.fromSecretFiles(files);
-        assertEquals("current-password", client.getKeycloakDbPassword());
+        assertEquals("current-password", client.secret(GeneratedSecret.KEYCLOAK_DB_PASSWORD));
         client.clearSecrets();
         assertFalse(client.hasSecrets());
-        assertNull(client.getOrchDbPassword());
-        assertNull(client.getKeycloakDbPassword());
-        assertNull(client.getKeycloakAdminPassword());
+        assertNull(client.secret(GeneratedSecret.ORCH_DB_PASSWORD));
+        assertNull(client.secret(GeneratedSecret.KEYCLOAK_DB_PASSWORD));
+        assertNull(client.secret(GeneratedSecret.KEYCLOAK_ADMIN_PASSWORD));
     }
 
     @Test
@@ -223,27 +224,22 @@ class FLNetDeploymentModelTest {
     }
 
     @Test
-    void validateNameEnforcesTheNamePattern() {
-        assertNotNull(BaseFLNetDeployableInstance.validateName(null));
-        assertNotNull(BaseFLNetDeployableInstance.validateName(""));
-        assertNotNull(BaseFLNetDeployableInstance.validateName("Site_A"));
-        assertNotNull(BaseFLNetDeployableInstance.validateName("-site-a"));
-        assertNull(BaseFLNetDeployableInstance.validateName("site-a"));
-        assertNull(BaseFLNetDeployableInstance.validateName("a"));
+    void theNameFollowsTheNamePattern() {
+        for (String invalid : new String[]{null, "", "Site_A", "-site-a", "a".repeat(33)}) {
+            assertFalse(VALIDATOR.validateValue(FLNetClientDeployment.class, "name", invalid).isEmpty(), String.valueOf(invalid));
+        }
+        assertTrue(VALIDATOR.validateValue(FLNetClientDeployment.class, "name", "site-a").isEmpty());
+        assertTrue(VALIDATOR.validateValue(FLNetClientDeployment.class, "name", "a").isEmpty());
     }
 
     @Test
-    void isInitializedTracksTheEnvAndComposeFiles(@TempDir Path dir) throws IOException {
+    void onlyAnInitializedDeploymentPasses() {
         FLNetClientDeployment client = new FLNetClientDeployment();
-        client.setDirectory(dir);
         assertFalse(client.isInitialized());
-        assertThrows(CliException.class, client::requireInitialized);
+        CliException error = assertThrows(CliException.class, client::requireInitialized);
+        assertTrue(error.getMessage().contains("flnet client init"), error.getMessage());
 
-        Files.writeString(dir.resolve(".env"), "");
-        assertFalse(client.isInitialized(), "the compose file is still missing");
-
-        Files.writeString(dir.resolve("docker-compose.yml"), "");
-        assertTrue(client.isInitialized());
+        client.setInitialized(true);
         client.requireInitialized();
     }
 
@@ -259,22 +255,23 @@ class FLNetDeploymentModelTest {
     }
 
     @Test
-    void missingCertificatesListsOnlyAbsentSslFiles(@TempDir Path dir) throws IOException {
+    void startProblemsListOnlyAbsentSslFiles(@TempDir Path dir) throws IOException {
         FLNetClientDeployment client = new FLNetClientDeployment();
-        assertTrue(client.getMissingCertificates().isEmpty(), "SSL disabled: nothing is missing");
+        assertTrue(client.listStartProblems(Files::isRegularFile).isEmpty(), "SSL disabled: nothing is missing");
 
         Path certificate = dir.resolve("fullchain.pem");
         Path privateKey = dir.resolve("privkey.pem");
         client.setSslEnabled(true);
         client.setSslCertificate(certificate);
         client.setSslPrivateKey(privateKey);
-        assertEquals(List.of(certificate, privateKey), client.getMissingCertificates());
+        assertEquals(List.of("SSL is enabled but " + certificate + ", " + privateKey + " does not exist. Generate self-signed "
+                + "certificates with 'flnet client certs' or fix the path in .env."), client.listStartProblems(Files::isRegularFile));
 
         Files.writeString(certificate, "cert");
-        assertEquals(List.of(privateKey), client.getMissingCertificates());
+        assertTrue(client.listStartProblems(Files::isRegularFile).getFirst().startsWith("SSL is enabled but " + privateKey + " does not"));
 
         Files.writeString(privateKey, "key");
-        assertTrue(client.getMissingCertificates().isEmpty());
+        assertTrue(client.listStartProblems(Files::isRegularFile).isEmpty());
     }
 
     @Test
@@ -310,7 +307,7 @@ class FLNetDeploymentModelTest {
         loaded.fromEnv(env);
         assertFalse(loaded.isSapbertEnabled());
         assertNull(loaded.getSapbertDir());
-        assertTrue(loaded.getMissingSapbertFiles().isEmpty());
+        assertTrue(sapbertProblems(loaded).isEmpty());
     }
 
     @Test
@@ -322,10 +319,11 @@ class FLNetDeploymentModelTest {
 
         platform.setSapbertDir(dir);
         assertTrue(platform.problems(VALIDATOR).isEmpty(), platform.problems(VALIDATOR).toString());
-        assertEquals(List.of(dir.resolve("sapbert.onnx"), dir.resolve("tokenizer.json")), platform.getMissingSapbertFiles());
+        assertEquals(List.of("SapBERT is enabled but " + dir.resolve("sapbert.onnx") + ", " + dir.resolve("tokenizer.json")
+                + " does not exist. Provide the files, or run 'flnet platform init --no-sapbert'."), sapbertProblems(platform));
         Files.writeString(dir.resolve("sapbert.onnx"), "");
         Files.writeString(dir.resolve("tokenizer.json"), "");
-        assertTrue(platform.getMissingSapbertFiles().isEmpty());
+        assertTrue(sapbertProblems(platform).isEmpty());
 
         FLNetPlatformDeployment loaded = platform();
         loaded.fromEnv(asStrings(platform.toEnv()));
@@ -353,15 +351,18 @@ class FLNetDeploymentModelTest {
         FLNetClientDeployment client = client();
         client.setDirectory(dir);
 
-        EnvFileHelper.write(client.getEnvFile(), client.toEnv(), client.envComments());
-        client.toSecretFiles().forEach((file, variables) -> EnvFileHelper.write(client.getSecretsDirectory().resolve(file), variables));
+        FILE_BO.writeEnv(client.getEnvFile(), client.toEnv(), client.envComments());
+        client.toSecretFiles().forEach((file, variables) -> FILE_BO.writeEnv(client.getSecretsDirectory().resolve(file), variables));
 
         FLNetClientDeployment loaded = new FLNetClientDeployment();
         loaded.setDirectory(dir);
         // keycloakRealmPath is a bundle-level default applied by the BO's create() before load(),
         // not part of the persisted .env, so the caller must set it before loading, same as production.
-        loaded.setKeycloakRealmPath(client.getKeycloakRealmPath());
-        loaded.load();
+        loaded.setKeycloakRealmPath("/auth/realms/FLNet-Platform");
+        loaded.fromEnv(FILE_BO.readEnv(loaded.getEnvFile()));
+        Map<String, Map<String, String>> secrets = new LinkedHashMap<>();
+        loaded.getSecretFileNames().forEach(file -> secrets.put(file, FILE_BO.readEnv(loaded.getSecretsDirectory().resolve(file))));
+        loaded.fromSecretFiles(secrets);
 
         assertEquals(client.getName(), loaded.getName());
         assertEquals(client.getPlatformUsername(), loaded.getPlatformUsername());
@@ -431,6 +432,44 @@ class FLNetDeploymentModelTest {
         errors = platform.problems(VALIDATOR);
         assertEquals(1, errors.size(), errors.toString());
         assertTrue(errors.getFirst().contains("'$'"), errors.toString());
+    }
+
+    @Test
+    void runtimeIsKeptInTheEnv() {
+        FLNetClientDeployment client = client();
+        client.setRuntime(DeploymentRuntime.KUBERNETES);
+        Map<String, String> env = new HashMap<>();
+        client.toEnv().forEach((key, value) -> env.put(key, value == null ? null : value.toString()));
+
+        assertEquals("kubernetes", env.get(CommonEnv.FLNET_RUNTIME.key()));
+        FLNetClientDeployment loaded = new FLNetClientDeployment();
+        loaded.fromEnv(env);
+        assertEquals(DeploymentRuntime.KUBERNETES, loaded.getRuntime());
+        // older deployments have none
+        env.remove(CommonEnv.FLNET_RUNTIME.key());
+        loaded.fromEnv(env);
+        assertEquals(DeploymentRuntime.DOCKER, loaded.getRuntime());
+    }
+
+    @Test
+    void migratedVersionIsKeptInTheEnv() {
+        FLNetClientDeployment client = client();
+        client.setFlnetVersion("1.3.0");
+        Map<String, String> env = new HashMap<>();
+        client.toEnv().forEach((key, value) -> env.put(key, value == null ? null : value.toString()));
+
+        assertEquals("1.3.0", env.get(CommonEnv.FLNET_VERSION.key()));
+        FLNetClientDeployment loaded = new FLNetClientDeployment();
+        loaded.fromEnv(env);
+        assertEquals("1.3.0", loaded.getFlnetVersion());
+        // deployments from before migrations have none
+        env.remove(CommonEnv.FLNET_VERSION.key());
+        loaded.fromEnv(env);
+        assertNull(loaded.getFlnetVersion());
+    }
+
+    private static List<String> sapbertProblems(FLNetPlatformDeployment platform) {
+        return platform.listStartProblems(Files::isRegularFile).stream().filter(problem -> problem.startsWith("SapBERT")).toList();
     }
 
     private static void assertDescribesExactlyItsEnv(BaseFLNetDeployableInstance instance) {

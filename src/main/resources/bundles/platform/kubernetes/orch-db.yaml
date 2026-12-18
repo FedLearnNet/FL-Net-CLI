@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: orch-db
+  labels:
+    app.kubernetes.io/part-of: fl-net
+    app.kubernetes.io/name: orch-db
+spec:
+  replicas: 1
+  serviceName: orch-db
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orch-db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fl-net
+        app.kubernetes.io/name: orch-db
+    spec:
+      containers:
+        - name: orch-db
+          image: postgres:18.4
+          envFrom:
+            - secretRef:
+                name: orch-secrets
+          env:
+            - { name: POSTGRES_DB, value: global-learning-management }
+            - { name: POSTGRES_USER, value: user }
+            - { name: POSTGRES_PORT, value: "5432" }
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+          readinessProbe:
+            exec:
+              command: [sh, -c, "pg_isready -U user -d global-learning-management"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 5
+          # start_period of the compose health check
+          startupProbe:
+            exec:
+              command: [sh, -c, "pg_isready -U user -d global-learning-management"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 11
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orch-db
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  selector:
+    app.kubernetes.io/name: orch-db
+  ports:
+    - { port: 5432 }

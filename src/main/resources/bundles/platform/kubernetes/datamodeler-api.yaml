@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: datamodeler-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+    app.kubernetes.io/name: datamodeler-api
+spec:
+  replicas: 1
+  serviceName: datamodeler-api
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: datamodeler-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fl-net
+        app.kubernetes.io/name: datamodeler-api
+    spec:
+      containers:
+        - name: datamodeler-api
+          image: ghcr.io/fedlearnnet/learning-apis/datamodeler-api:${IMAGE_TAG}
+          envFrom:
+            - secretRef:
+                name: datamodeler-secrets
+          env:
+            # datamodeler-secrets.env always has the user neo4j
+            - { name: QUARKUS_NEO4J_AUTHENTICATION_USERNAME, value: neo4j }
+            - { name: QUARKUS_OIDC_TOKEN_ISSUER, value: "${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform" }
+            - { name: EMBEDDING_ENABLED, value: "${EMBEDDING_ENABLED:-true}" }
+          ports:
+            - containerPort: 8080
+          # the umls/ and sapbert/ folders of compose: copy them in with
+          # kubectl cp umls/. datamodeler-api-0:/data/umls; kubectl cp <SAPBERT_DIR>/. datamodeler-api-0:/data/sapbert
+          volumeMounts:
+            - { name: data, mountPath: /data/umls, subPath: umls }
+            - { name: data, mountPath: /data/sapbert, subPath: sapbert }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datamodeler-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  selector:
+    app.kubernetes.io/name: datamodeler-api
+  ports:
+    - { port: 8080 }

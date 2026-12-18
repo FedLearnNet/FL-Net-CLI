@@ -4,14 +4,14 @@
 scaffolds new FL-Net tools, as a single binary without Python, git or a JDK on the target machine.
 
 ```
-flnet client   init | certs | list | info | up | down | pull | stop | restart | clean | status | logs | compose | backup | restore    run a site that joins a network
+flnet client   init | certs | list | info | up | down | pull | stop | restart | clean | status | logs | compose | backup | restore | migrate    run a site that joins a network
 flnet upgrade  [prepare | apply | rollback --dir <dir>]    check for a newer flnet; upgrade a client or platform to its version
 flnet backup   --dir <dir> [--all]                         back up a client or platform by its directory
 flnet restore  <backup> --dir <dir>                        put a backup back and start it again
-flnet platform init | list | info | up | down | pull | stop | restart | clean | status | logs | compose | backup | restore           run your own network platform
+flnet platform init | list | info | up | down | pull | stop | restart | clean | status | logs | compose | backup | restore | migrate           run your own network platform
 flnet list                                                 all clients and platforms on this machine
 flnet tool     create <name>                               start a new tool project
-flnet doctor                                               check docker, docker compose, openssl
+flnet doctor                                               check docker, docker compose, kubectl, openssl
 flnet generate-completion                                  bash/zsh completion script
 ```
 
@@ -145,16 +145,15 @@ not a running daemon. Re-run it after every `init`.
 flnet client backup                       # databases only, backups/backup_<date>_<time> (UTC)
 flnet client backup --all before-update   # also configuration and secrets, with a name
 flnet backup --dir ~/fl-net/clients/default --all   # the same by directory, as the Admin Center runs it
-flnet client restore before-update        # asks first; --yes in scripts
-flnet client up
-flnet restore before-update --dir ~/fl-net/clients/default   # by directory, also starts it again
+flnet client restore before-update        # asks first; --yes in scripts; starts it again
+flnet restore before-update --dir ~/fl-net/clients/default   # the same by directory
 ```
 
 A backup is a dump of every Postgres service, found by `POSTGRES_DB` and `POSTGRES_USER` in the compose file; with
 `--all` also a copy of the deployment directory (including `.env` and the secrets in `env/`). The deployment has to
 run for the dumps. `restore` puts the databases, and the files if the backup has them, back; everything written since
-the backup is lost. A backup of only the databases is not restored into an older version. Afterwards only the
-databases run, `up` starts the rest. A failed backup keeps only its `backup.json` with the reason; it and an
+the backup is lost. A backup of only the databases is not restored into an older version. Afterwards the deployment
+is started again (`--wait-timeout`). A failed backup keeps only its `backup.json` with the reason; it and an
 interrupted one are never restored and are removed by the next `backup`. Upgrades always back up everything.
 
 ## Upgrade
@@ -167,8 +166,61 @@ flnet upgrade rollback --dir ~/fl-net/clients/default   # back to the backup of 
 
 A deployment upgrades to the version of the `flnet` that runs the command. `apply` waits until every service is
 healthy (`--wait-timeout`) and keeps the backups of the last two upgrades in `backups/upgrade_*`; the state is in
-`updates/state.json`. An interrupted upgrade is rolled back by the next run. The Admin Center runs the same in the
-`ghcr.io/fedlearnnet/fl-net-cli/flnet` image, started by orch-api.
+`updates/state.json`. An interrupted upgrade is rolled back by the next run. `apply` also runs the migration steps of
+the releases in between (see below): in a terminal it asks for each before the backup, `--yes` takes all,
+`--skip-keycloak` leaves the realm. The Admin Center runs the same in the `ghcr.io/fedlearnnet/fl-net-cli/flnet`
+image, started by orch-api, and takes all steps.
+
+## Migrations
+
+Each deployment records in `FLNET_VERSION` (`.env`) the release it is migrated to. `migrate` runs the steps of every
+newer release up to the one of this flnet (a `1.3.0.dev` build counts as `1.3.0`), asking for each, and then brings
+the Keycloak realm to `keycloak-realms/realm-export.json`:
+
+```bash
+flnet client migrate --dry-run        # list the steps and the realm changes
+flnet client migrate                  # asks for each step; --yes takes all
+flnet client migrate --from 1.1.0     # e.g. a deployment from before FLNET_VERSION, or to see skipped steps again
+```
+
+Steps that change files (`.env`, `env/*.env`) run first, then the deployment starts, then commands in its services and
+the realm. The deployment runs afterwards. Without `FLNET_VERSION`, the release of its images is used; a `staging` or
+`latest` deployment needs `--from`. The steps of a release live in
+[`src/main/resources/migrations/<release>/steps.json`](src/main/resources/migrations/README.md).
+
+Keycloak imports the realm file only into a new database, so changes of later versions (password policy, brute force
+protection, new clients or roles) never reach an existing deployment on their own. Changed realm settings (top-level values, `attributes`, `browserSecurityHeaders`) are updated, missing clients, roles,
+groups and users added. Existing users, passwords, client secrets and everything else stay as they are. It runs
+`kcadm.sh` in the running `keycloak` container as `KC_BOOTSTRAP_ADMIN_USERNAME` from `env/keycloak-secrets.env`,
+which therefore has to be an admin of the master realm.
+
+## Runtimes: Docker, DinD, Kubernetes
+
+By default the services run on the Docker of this machine. `init` can put an instance elsewhere:
+
+```bash
+flnet client init --dind          # privileged FL-Net DinD container on this machine
+flnet client init --kubernetes    # one pod per service in the current kubectl context
+flnet client init --runtime docker
+```
+
+Every other command stays the same: `up`, `logs`, `backup`, ... The runtime is `FLNET_RUNTIME` in `.env`; `list` and
+`info` show it. Switching an existing instance asks first and starts with empty databases; take the data along with
+`backup` and `restore`.
+
+- **DinD**: container `<project>-dind` with the deployment directory and outside certificate/SapBERT paths mounted at
+  the same paths, and its daemon data in the volume of the same name. It publishes the ports of the instance. `down`
+  removes the container and keeps the volume; `down --volumes` and `clean` remove the volume too, with all data and
+  images. The Admin Center updater works as on Docker. Optional `hosts` and `certs.d/<registry>/ca.crt` in the
+  deployment directory give the box extra hosts and registry CAs.
+- **Kubernetes**: one pod per service from `kubernetes/`, which `init` and `up` write from the bundle and `.env`; an
+  edited file stays until `--refresh-files`. Tools run as pods; the updater and the build pipeline are off.
+
+```properties
+flnet.dind.image=ghcr.io/fedlearnnet/fl-net-cli/dind:staging
+flnet.kubernetes.context=my-cluster
+flnet.kubernetes.service-type=NodePort
+```
 
 ## Scripted / unattended installs
 
