@@ -41,6 +41,7 @@ public final class InstanceReportHelper {
             row("Domain", platform.getAddress());
             row("nginx", platform.getBindIp() + ":" + platform.getNginxPort());
             row("Relay", "0.0.0.0:" + platform.getRelayPort());
+            row("Relay Flower proxy", "0.0.0.0:" + platform.getFlowerPort());
             row("Min. clients", String.valueOf(platform.getMinClients()));
             row("Platform aggregator", platform.isPlatformAggregatorEnabled() ? "enabled" : "disabled");
             row("SapBERT embedding", platform.isSapbertEnabled() ? String.valueOf(platform.getSapbertDir()) : "disabled");

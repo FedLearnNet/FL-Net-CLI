@@ -154,6 +154,7 @@ class FLNetDeploymentModelTest {
         platform.setBindIp("0.0.0.0");
         platform.setNginxPort(8250);
         platform.setRelayPort(9150);
+        platform.setFlowerPort(9300);
         platform.setMinClients(3);
         platform.setSslEnabled(true);
         platform.setSslCertificate(Path.of("/etc/ssl/fullchain.pem"));
@@ -175,6 +176,8 @@ class FLNetDeploymentModelTest {
 
         platform.setRelayPort(8250);
         platform.setSslEnabled(false);
+        assertEquals("0.0.0.0:9300", asStrings(loaded.toEnv()).get("EXPOSED_RELAY_FLOWER_PORT"));
+        assertEquals("fl.example.org:9300", asStrings(loaded.toEnv()).get("FLOWER_RELAY_ADDRESS"));
         List<String> errors = platform.problems(VALIDATOR);
         assertTrue(errors.stream().anyMatch(e -> e.contains("only be used once")), errors.toString());
         assertTrue(errors.stream().anyMatch(e -> e.contains("must terminate SSL")), errors.toString());
@@ -507,6 +510,7 @@ class FLNetDeploymentModelTest {
         platform.setBindIp("0.0.0.0");
         platform.setNginxPort(8250);
         platform.setRelayPort(9150);
+        platform.setFlowerPort(9300);
         platform.setMinClients(3);
         platform.setSslEnabled(true);
         platform.setSslCertificate(Path.of("/etc/ssl/fullchain.pem"));

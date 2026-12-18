@@ -22,6 +22,8 @@ spec:
           env:
             # the FL aggregator of the platform reaches its relay via the public domain, which the certificate names
             - { name: RELAY_ADDRESS_TCP, value: "${PLATFORM_RELAY_ADDRESS}" }
+            # no Flower SuperNode runs on the platform
+            - { name: FLOWER_API_PORT, value: "0" }
           ports:
             - containerPort: 8000
             - containerPort: 8001

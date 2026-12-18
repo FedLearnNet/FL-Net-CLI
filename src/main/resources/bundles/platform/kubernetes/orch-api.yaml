@@ -69,6 +69,7 @@ spec:
             # the services by their names in this namespace
             - { name: CONTAINER_NETWORK_LEARNING, value: "global-learning-api:8080" }
             - { name: CONTAINER_NETWORK_CONTROLLER, value: "controller:8001" }
+            - { name: CONTAINER_NETWORK_RELAY, value: "relay-server:9141" }
             - { name: CONTAINER_NAME, value: "${COMPOSE_PROJECT_NAME}" }
             - { name: ORCH_DOCKER__PRIVATE__REGISTRY_URL, value: "${TOOL_REGISTRY:-}" }
             # no updater: 'flnet platform upgrade' updates the platform

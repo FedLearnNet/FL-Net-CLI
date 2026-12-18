@@ -20,6 +20,7 @@ public class FLNetTool extends BaseFLNet {
 
     private ToolType toolType = ToolType.ANALYSIS;
     private boolean federated;
+    private CommunicationEngine communicationEngine = CommunicationEngine.FL_NET;
     private String description;
     private String sourceUrl;
     @NotBlank(message = "The app id is required.")
@@ -71,20 +72,35 @@ public class FLNetTool extends BaseFLNet {
         return toolType.hasConfigModule();
     }
 
+    // A Flower tool's actual config/input/output lives in flower_app/pyproject.toml and the
+    // ClientApp/ServerApp code, not app.yml - so app.yml declares none of these for it.
     public List<FLNetToolField> getHyperparams() {
-        return toolType.hyperparams(federated);
+        return isFlower() ? List.of() : toolType.hyperparams(federated);
     }
 
     public List<FLNetToolField> getInputs() {
-        return toolType.inputs();
+        return isFlower() ? List.of() : toolType.inputs();
     }
 
     public List<FLNetToolField> getOutputs() {
-        return toolType.outputs(federated);
+        return isFlower() ? List.of() : toolType.outputs(federated);
     }
 
     public boolean hasInputs() {
         return !getInputs().isEmpty();
+    }
+
+    public boolean isFlower() {
+        return getCommunicationEngine() == CommunicationEngine.FLOWER;
+    }
+
+    public String getCommunicationEngineCliName() {
+        return getCommunicationEngine().cliName();
+    }
+
+    /** The Flower App bundle's Python package name, derived from the slug (hyphens aren't valid in package names). */
+    public String getPythonPackage() {
+        return getSlug().replace('-', '_');
     }
 
     public boolean isLinkedToPlatform(String defaultAppId) {
@@ -94,6 +110,11 @@ public class FLNetTool extends BaseFLNet {
     @AssertTrue(message = "--federated is only supported for analysis tools.")
     boolean isFederationSupported() {
         return !federated || toolType.supportsFederated();
+    }
+
+    @AssertTrue(message = "--communication-engine flower requires --federated.")
+    boolean isCommunicationEngineSupported() {
+        return communicationEngine != CommunicationEngine.FLOWER || federated;
     }
 
 

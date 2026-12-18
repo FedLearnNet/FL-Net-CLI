@@ -64,6 +64,7 @@ services:
     - QUARKUS_DATASOURCE_USERNAME=user
     - QUARKUS_REST_CLIENT_ORCH_DOCKER_SERVICE_URL=http://orch-api:8080
     - QUARKUS_REST_CLIENT_CONTROLLER_API_URL=http://controller:8000
+    - QUARKUS_REST_CLIENT_CONTROLLER_FLOWER_API_URL=http://controller:8004
     - QUARKUS_REST_CLIENT_GLOBAL_API_URL=${GLOBAL_HTTP_PROTOCOL}://${GLOBAL_DOMAIN}/api
     - FLNET_GLOBAL_SOCKET_URI=${GLOBAL_WS_PROTOCOL}://${GLOBAL_FEDERATION_HOST}/api
     - QUARKUS_OIDC_DISCOVERY_ENABLED=false
@@ -142,6 +143,10 @@ services:
     environment:
       - WORKFLOW_LEARNING_API_WS_ADDRESS=ws://local-learning-api:8080
       - RELAY_ADDRESS_TCP=${GLOBAL_FEDERATION_HOST}:${GLOBAL_TCP_PORT}
+      # Flower runs are opened here by the local learning API; bound to the controller's name on its network only,
+      # so the tools whose networks the controller joins cannot reach it
+      - FLOWER_API_PORT=8004
+      - FLOWER_API_HOST=controller
     restart: always
     depends_on:
       keycloak:

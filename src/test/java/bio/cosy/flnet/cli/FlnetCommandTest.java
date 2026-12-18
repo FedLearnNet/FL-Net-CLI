@@ -115,6 +115,8 @@ class FlnetCommandTest {
         assertEquals("example/platform:custom", env.get("FRONTEND_IMAGE"));
         String relayPort = env.get("EXPOSED_RELAY_TCP_PORT").substring(env.get("EXPOSED_RELAY_TCP_PORT").lastIndexOf(':') + 1);
         assertEquals("fl.example.org:" + relayPort, env.get("PLATFORM_RELAY_ADDRESS"));
+        String flowerPort = env.get("EXPOSED_RELAY_FLOWER_PORT").substring(env.get("EXPOSED_RELAY_FLOWER_PORT").lastIndexOf(':') + 1);
+        assertEquals("fl.example.org:" + flowerPort, env.get("FLOWER_RELAY_ADDRESS"));
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(target.resolve(".env"))));
 
         Map<String, String> keycloak = FILE_BO.readEnv(target.resolve("env/keycloak-secrets.env"));

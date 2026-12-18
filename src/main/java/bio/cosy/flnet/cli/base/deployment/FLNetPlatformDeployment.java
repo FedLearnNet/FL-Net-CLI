@@ -39,6 +39,8 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
     private int nginxPort;
     @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
     private int relayPort;
+    @Range(min = 1, max = 65535, message = "Ports must be between 1 and 65535.")
+    private int flowerPort;
     @Min(value = 1, message = "At least one client is required to start a learning.")
     private int minClients;
     private boolean platformAggregatorEnabled;
@@ -52,7 +54,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
 
     @Override
     public List<Integer> getPorts() {
-        return List.of(nginxPort, relayPort);
+        return List.of(nginxPort, relayPort, flowerPort);
     }
 
     @Override
@@ -60,6 +62,8 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         Map<Integer, String> ports = new LinkedHashMap<>();
         ports.put(nginxPort, getBindIp());
         ports.put(relayPort, ALL_INTERFACES);
+        // the relay's Flower proxy, which clients' controllers pass their Flower SuperNodes' requests to
+        ports.put(flowerPort, ALL_INTERFACES);
         return ports;
     }
 
@@ -70,7 +74,8 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
 
     @Override
     public Map<String, String> getPortEnv() {
-        return Map.of("NGINX_PUBLISHED_PORT", String.valueOf(nginxPort), "RELAY_PUBLISHED_PORT", String.valueOf(relayPort));
+        return Map.of("NGINX_PUBLISHED_PORT", String.valueOf(nginxPort), "RELAY_PUBLISHED_PORT", String.valueOf(relayPort),
+                "RELAY_FLOWER_PUBLISHED_PORT", String.valueOf(flowerPort));
     }
 
     @Override
@@ -194,6 +199,9 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         put(env, PlatformEnv.EXPOSED_RELAY_TCP_PORT, ALL_INTERFACES + ":" + relayPort);
         // derived from domain and relay port, so fromEnv does not read it back
         put(env, PlatformEnv.PLATFORM_RELAY_ADDRESS, domain.host() + ":" + relayPort);
+        put(env, PlatformEnv.EXPOSED_RELAY_FLOWER_PORT, ALL_INTERFACES + ":" + flowerPort);
+        // derived from domain and Flower port, so fromEnv does not read it back
+        put(env, PlatformEnv.FLOWER_RELAY_ADDRESS, domain.host() + ":" + flowerPort);
         put(env, PlatformEnv.MIN_CLIENTS_NEEDED_FOR_LEARNING, minClients);
         putSslEnv(env, null);
         put(env, PlatformEnv.PLATFORM_AGGREGATOR_ENABLED, platformAggregatorEnabled);
@@ -213,6 +221,7 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
         setBindIp(hostOf(PlatformEnv.NGINX_PORT.in(env), getBindIp()));
         nginxPort = portOf(PlatformEnv.NGINX_PORT.in(env), nginxPort);
         relayPort = portOf(PlatformEnv.EXPOSED_RELAY_TCP_PORT.in(env), relayPort);
+        flowerPort = portOf(PlatformEnv.EXPOSED_RELAY_FLOWER_PORT.in(env), flowerPort);
         minClients = intOr(PlatformEnv.MIN_CLIENTS_NEEDED_FOR_LEARNING.in(env), minClients);
         platformAggregatorEnabled = bool(PlatformEnv.PLATFORM_AGGREGATOR_ENABLED.in(env), platformAggregatorEnabled);
         sapbertEnabled = bool(PlatformEnv.EMBEDDING_ENABLED.in(env), sapbertEnabled);

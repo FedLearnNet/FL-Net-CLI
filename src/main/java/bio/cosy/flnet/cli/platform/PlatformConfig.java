@@ -26,6 +26,10 @@ public class PlatformConfig extends BaseDeploymentConfig {
             description = "Public TCP port of the relay server (always bound on 0.0.0.0, must be reachable by clients). Default: the first free port from ${bundle:flnet.platform.relay-port}.")
     private Integer relayPort;
 
+    @Option(names = "--flower-port", paramLabel = "<port>",
+            description = "Public TCP port of the Flower SuperLink that clients connect to in trainings with a Flower tool (published only while one runs, must be reachable by clients). Default: the first free port from ${bundle:flnet.platform.flower-port}.")
+    private Integer flowerPort;
+
     @Option(names = "--ssl-cert", paramLabel = "<file>", description = "CA-signed certificate chain (fullchain.pem). Required for the relay TLS.")
     private Path sslCert;
 

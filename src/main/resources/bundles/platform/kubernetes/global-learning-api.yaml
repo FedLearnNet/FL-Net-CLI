@@ -27,6 +27,7 @@ spec:
             - { name: QUARKUS_HTTP_CORS_ORIGINS, value: "${DEPLOYED_ON_DOMAIN}" }
             - { name: QUARKUS_DATASOURCE_USERNAME, value: user }
             - { name: FLNET_FEDERATED_LEARNING_PLATFORM_AGGREGATOR_ENABLED, value: "${PLATFORM_AGGREGATOR_ENABLED}" }
+            - { name: FLNET_FEDERATED_LEARNING_FLOWER_RELAY_ADDRESS, value: "${FLOWER_RELAY_ADDRESS}" }
             - { name: QUARKUS_OIDC_TOKEN_ISSUER, value: "${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform" }
             - { name: QUARKUS_OIDC_AUTHORIZATION_PATH, value: "${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform/protocol/openid-connect/auth" }
             - { name: QUARKUS_OIDC_END_SESSION_PATH, value: "${DEPLOYED_ON_DOMAIN}/auth/realms/FLNet-Platform/protocol/openid-connect/logout" }
