@@ -30,6 +30,7 @@ spec:
             - { name: QUARKUS_DATASOURCE_USERNAME, value: user }
             - { name: QUARKUS_REST_CLIENT_ORCH_DOCKER_SERVICE_URL, value: "http://orch-api:8080" }
             - { name: QUARKUS_REST_CLIENT_CONTROLLER_API_URL, value: "http://controller:8000" }
+            - { name: QUARKUS_REST_CLIENT_CONTROLLER_FLOWER_API_URL, value: "http://controller:8004" }
             - { name: QUARKUS_REST_CLIENT_GLOBAL_API_URL, value: "${GLOBAL_HTTP_PROTOCOL}://${GLOBAL_DOMAIN}/api" }
             - { name: FLNET_GLOBAL_SOCKET_URI, value: "${GLOBAL_WS_PROTOCOL}://${GLOBAL_FEDERATION_HOST}/api" }
             - { name: QUARKUS_OIDC_DISCOVERY_ENABLED, value: "false" }

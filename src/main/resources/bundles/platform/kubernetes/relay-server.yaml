@@ -24,6 +24,12 @@ spec:
             - { name: RELAY_HTTP_PORT, value: "9140" }
             # the clients, published below
             - { name: RELAY_TCP_PORT, value: "9141" }
+            # the clients' controllers, for trainings with a Flower tool, published below
+            - { name: RELAY_FLOWER_PORT, value: "9142" }
+            # global-learning-api routes Flower runs here, internal; all interfaces, since a pod cannot bind to its
+            # Service's name
+            - { name: RELAY_FLOWER_API_PORT, value: "9143" }
+            - { name: RELAY_FLOWER_API_HOST, value: "" }
             # the certificate must be valid for it
             - { name: RELAY_DOMAIN, value: "${HOSTNAME}" }
             - { name: RELAY_PUBLIC_CERT_PATH, value: /certs/public.crt }
@@ -31,6 +37,8 @@ spec:
           ports:
             - containerPort: 9140
             - containerPort: 9141
+            - containerPort: 9142
+            - containerPort: 9143
           volumeMounts:
             - { name: certs, mountPath: /certs, readOnly: true }
       volumes:
@@ -48,7 +56,8 @@ spec:
   selector:
     app.kubernetes.io/name: relay-server
   ports:
-    - { port: 9140 }
+    - { name: http, port: 9140 }
+    - { name: flower-api, port: 9143 }
 ---
 # the clients connect here for federated learning: EXPOSED_RELAY_TCP_PORT
 apiVersion: v1
@@ -64,3 +73,18 @@ spec:
   ports:
     - port: ${RELAY_PUBLISHED_PORT}
       targetPort: 9141
+---
+# the clients' controllers connect here for trainings with a Flower tool: EXPOSED_RELAY_FLOWER_PORT
+apiVersion: v1
+kind: Service
+metadata:
+  name: relay-server-flower
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  type: ${FLNET_SERVICE_TYPE}
+  selector:
+    app.kubernetes.io/name: relay-server
+  ports:
+    - port: ${RELAY_FLOWER_PUBLISHED_PORT}
+      targetPort: 9142

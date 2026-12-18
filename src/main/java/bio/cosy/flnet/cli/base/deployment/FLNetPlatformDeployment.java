@@ -74,7 +74,8 @@ public class FLNetPlatformDeployment extends BaseFLNetDeployableInstance {
 
     @Override
     public Map<String, String> getPortEnv() {
-        return Map.of("NGINX_PUBLISHED_PORT", String.valueOf(nginxPort), "RELAY_PUBLISHED_PORT", String.valueOf(relayPort));
+        return Map.of("NGINX_PUBLISHED_PORT", String.valueOf(nginxPort), "RELAY_PUBLISHED_PORT", String.valueOf(relayPort),
+                "RELAY_FLOWER_PUBLISHED_PORT", String.valueOf(flowerPort));
     }
 
     @Override
