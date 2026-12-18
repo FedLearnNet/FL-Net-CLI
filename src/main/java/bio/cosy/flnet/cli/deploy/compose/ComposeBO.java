@@ -101,7 +101,6 @@ public class ComposeBO {
     // these services running and the others stopped, e.g. the databases while they are replaced
     public void runOnly(BaseFLNetDeployableInstance instance, List<String> services) {
         if (isKubernetes(instance)) {
-            instance.requireInitialized();
             kubernetesBO.runOnly(instance, services).forEach(command -> runKubernetes(instance, command));
             return;
         }

@@ -100,6 +100,30 @@ class KubernetesBOTest {
         assertTrue(helper.write(client, null, false).getWritten().isEmpty());
     }
 
+    // 'up' writes from the bundle init used, upgrade from the one of the CLI
+    @Test
+    void updateKeepsTheBundleOfInit() throws IOException {
+        FLNetClientDeployment client = client(directory);
+        bundleBO.install(DeploymentKind.CLIENT, directory, null, true);
+        client.toSecretFiles().forEach((file, variables) -> fileBO.writeEnv(client.getSecretsDirectory().resolve(file), variables));
+        fileBO.writeEnv(client.getEnvFile(), client.toEnv());
+        Path bundle = directory.resolve("bundle");
+        Path proxy = bundle.resolve("kubernetes/no-ssl/reverse-proxy-unencrypted.yaml");
+        Files.createDirectories(proxy.getParent());
+        Files.writeString(proxy, "kind: Service\n");
+        Files.writeString(bundle.resolve("kubernetes/secrets.yaml"), "kind: Secret\n");
+        Files.writeString(bundle.resolve("docker-compose.yml"), "services: {}\n");
+        Path files = directory.resolve(KubernetesHelper.DIRECTORY);
+
+        helper.write(client, bundle, false);
+        helper.update(client);
+        assertEquals("kind: Service\n", Files.readString(files.resolve("reverse-proxy-unencrypted.yaml")));
+        assertFalse(Files.exists(files.resolve("orch-api.yaml")));
+        helper.write(client, null, true);
+        helper.update(client);
+        assertTrue(Files.exists(files.resolve("orch-api.yaml")));
+    }
+
     // edited files stay, the others follow the .env; files of an earlier bundle go unless edited
     @Test
     void keepsEditedFilesOnly() throws IOException {
@@ -131,11 +155,11 @@ class KubernetesBOTest {
 
         assertEquals(List.of("kubectl", "--namespace", "fl-net-client-site-a", "scale", "deployment,statefulset", "--selector",
                 "app.kubernetes.io/name in (orch-api)", "--replicas=0"), kubernetesBO.stop(client, List.of("orch-api")));
-        assertTrue(kubernetesBO.logs(client, "all", true, List.of()).containsAll(List.of("--selector", KubernetesHelper.PART_OF, "--tail", "-1", "--follow")));
+        assertTrue(kubernetesBO.logs(client, "all", true, List.of()).containsAll(List.of("--selector", KubernetesBO.PART_OF, "--tail", "-1", "--follow")));
         assertEquals(List.of("kubectl", "--namespace", "fl-net-client-site-a", "scale", "deployment,statefulset", "--selector",
                 "app.kubernetes.io/part-of=fl-net,app.kubernetes.io/name notin (orch-db)", "--replicas=0"),
                 kubernetesBO.runOnly(client, List.of("orch-db")).getFirst());
-        assertTrue(helper.namespace(client).replaceAll("\\s", "").contains("\"kind\":\"Namespace\",\"metadata\":{\"name\":\"fl-net-client-site-a\""));
+        assertTrue(kubernetesBO.namespace(client).replaceAll("\\s", "").contains("\"kind\":\"Namespace\",\"metadata\":{\"name\":\"fl-net-client-site-a\""));
         assertEquals("ClusterIP", helper.serviceType(client));
         client.setBindIp("0.0.0.0");
         assertEquals("LoadBalancer", helper.serviceType(client));
