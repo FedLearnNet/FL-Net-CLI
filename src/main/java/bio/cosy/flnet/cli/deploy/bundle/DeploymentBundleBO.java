@@ -10,12 +10,14 @@ import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The deployment files (compose, nginx, scripts) of a kind, embedded or from --bundle-dir.
+ * The deployment files (compose, nginx, scripts) of a kind, embedded or from --bundle-dir. Its kubernetes/ files are templates
+ * that the Kubernetes runtime fills in, so they are not copied.
  */
 @ApplicationScoped
 public class DeploymentBundleBO {
@@ -23,11 +25,13 @@ public class DeploymentBundleBO {
     @Inject
     FileBO fileBO;
 
+    static final String KUBERNETES = "kubernetes/";
+
     public InstallResult install(DeploymentKind kind, Path target, Path bundleDir, boolean overwrite) {
         List<String> written = new ArrayList<>();
         List<String> kept = new ArrayList<>();
         fileBO.createDirectories(target);
-        for (String file : files(kind, bundleDir)) {
+        for (String file : files(kind, bundleDir).stream().filter(file -> !file.startsWith(KUBERNETES)).toList()) {
             Path destination = target.resolve(file).normalize();
             if (!destination.startsWith(target)) {
                 throw new IllegalStateException("Bundle entry escapes target directory: " + file);
@@ -47,6 +51,19 @@ public class DeploymentBundleBO {
             written.add(file);
         }
         return new InstallResult(written, kept);
+    }
+
+    // kubernetes/<file>, and kubernetes/<profile>/<file> for one compose profile only
+    public List<String> kubernetesTemplates(DeploymentKind kind, Path bundleDir) {
+        return files(kind, bundleDir).stream().filter(file -> file.startsWith(KUBERNETES) && file.endsWith(".yaml")).toList();
+    }
+
+    public String read(DeploymentKind kind, Path bundleDir, String file) {
+        try (InputStream in = open(kind, bundleDir, file)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + file + " of the deployment files", e);
+        }
     }
 
     public void requireScopedContainerNames(BaseFLNetDeployableInstance instance) {

@@ -8,7 +8,7 @@ public class RuntimeOptions {
 
     @Option(names = "--runtime", paramLabel = "<runtime>",
             description = "Where the services run: docker (Docker of this machine, default), dind (own Docker daemon in a "
-                    + "privileged container) or kubernetes (the same in a privileged pod of the kubectl context). Kept on a re-init.")
+                    + "privileged container) or kubernetes (one pod per service in the kubectl context). Kept on a re-init.")
     DeploymentRuntime runtime;
 
     @Option(names = "--dind", description = "Same as --runtime dind.")

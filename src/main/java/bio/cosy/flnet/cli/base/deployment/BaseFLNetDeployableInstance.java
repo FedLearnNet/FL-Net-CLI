@@ -112,6 +112,11 @@ public abstract class BaseFLNetDeployableInstance extends BaseFLNet {
     // .env values that make the services listen on every interface of a DinD box, which publishes them itself
     public abstract Map<String, String> getAllInterfacesEnv();
 
+    // published ports without their address, for the kubernetes/ files where the .env has address:port
+    public Map<String, String> getPortEnv() {
+        return Map.of();
+    }
+
     // .env variable -> file or folder on the host that compose mounts
     public Map<String, Path> getHostPaths() {
         Map<String, Path> paths = new LinkedHashMap<>();

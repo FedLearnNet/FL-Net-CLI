@@ -88,6 +88,14 @@ public class FileBO {
         }
     }
 
+    public byte[] readBytes(Path file) {
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw failure("read", file, e);
+        }
+    }
+
     public List<String> readLines(Path file) {
         return read(file).lines().toList();
     }

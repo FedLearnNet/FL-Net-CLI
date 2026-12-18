@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 /**
- * A privileged docker:dind container per instance. The deployment directory and outside files compose mounts keep their
+ * A privileged FL-Net DinD container per instance. The deployment directory and outside files compose mounts keep their
  * paths in it; its daemon data is the volume of the same name.
  */
 @ApplicationScoped
@@ -96,11 +96,15 @@ public class DindBox extends DeploymentBox {
         String name = hostName(instance);
         Path directory = instance.getDirectory();
         List<String> args = new ArrayList<>(List.of("--privileged", "--restart", "unless-stopped", "--hostname", name,
-                "--env", "DOCKER_TLS_CERTDIR=", "--volume", name + ":/var/lib/docker", "--volume", directory + ":" + directory));
+                "--volume", name + ":/var/lib/docker", "--volume", directory + ":" + directory, "--add-host", "host.docker.internal:host-gateway"));
+        extraHosts(instance).forEach((ip, names) -> names.forEach(host -> args.addAll(List.of("--add-host", host + ":" + ip))));
+        if (fileBO.isDirectory(directory.resolve(CERTS_DIR))) {
+            args.addAll(List.of("--volume", directory.resolve(CERTS_DIR) + ":/etc/docker/certs.d:ro"));
+        }
         instance.getHostPaths().values().stream().filter(path -> !path.startsWith(directory))
                 .forEach(path -> args.addAll(List.of("--volume", path + ":" + path + ":ro")));
         new TreeMap<>(instance.getPublishedPorts()).forEach((port, ip) -> args.addAll(List.of("--publish", ip + ":" + port + ":" + port)));
-        args.addAll(List.of("--entrypoint", "sh", config.dind().image(), "-c", DAEMON_SCRIPT));
+        args.add(image(config.dind().image()));
         return args;
     }
 

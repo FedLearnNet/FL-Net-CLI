@@ -1,0 +1,92 @@
+# Starts the tools as pods of this namespace instead of containers of a Docker socket, with the role below
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: orch-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: orch-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/exec, pods/log, persistentvolumeclaims, services]
+    verbs: ["*"]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: orch-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: orch-api
+subjects:
+  - kind: ServiceAccount
+    name: orch-api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orch-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+    app.kubernetes.io/name: orch-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orch-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fl-net
+        app.kubernetes.io/name: orch-api
+    spec:
+      serviceAccountName: orch-api
+      containers:
+        - name: orch-api
+          image: ghcr.io/fedlearnnet/orchestration-api/orch-api:${IMAGE_TAG}
+          envFrom:
+            # also the registry credentials of the build pipeline
+            - secretRef:
+                name: orch-secrets
+          env:
+            - { name: CONTAINER_RUNTIME, value: kubernetes }
+            - { name: QUARKUS_DATASOURCE_JDBC_URL, value: "jdbc:postgresql://orch-db:5432/global-learning-management" }
+            - { name: QUARKUS_DATASOURCE_USERNAME, value: user }
+            - { name: CONTAINER_FILE_TRANSFER_VOLUME_NAME, value: "${COMPOSE_PROJECT_NAME}_orch-data" }
+            - { name: CONTAINER_FILE_TRANSFER_VOLUME_PATH, value: /mnt/input }
+            # the services by their names in this namespace
+            - { name: CONTAINER_NETWORK_LEARNING, value: "global-learning-api:8080" }
+            - { name: CONTAINER_NETWORK_CONTROLLER, value: "controller:8001" }
+            - { name: CONTAINER_NAME, value: "${COMPOSE_PROJECT_NAME}" }
+            - { name: ORCH_DOCKER__PRIVATE__REGISTRY_URL, value: "${TOOL_REGISTRY:-}" }
+            # no updater: 'flnet platform upgrade' updates the platform
+            - { name: UPDATER_DEPLOYMENT_DIR, value: "" }
+            # the build pipeline needs a Docker daemon, which this runtime does not have
+            - { name: PIPELINE_DOCKER_REGISTRY, value: "${TOOL_REGISTRY:-}" }
+            - { name: PIPELINE_DOCKER_GROUP, value: /tools }
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orch-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  selector:
+    app.kubernetes.io/name: orch-api
+  ports:
+    - { port: 8080 }

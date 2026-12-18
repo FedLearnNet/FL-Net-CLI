@@ -172,16 +172,20 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           TAG_IMAGE: ${{ needs.version.outputs.tag_image }}
         # X.Y.Z.dev is a moving tag like staging, see FedLearnNet/.github/actions/version
+        # the CLI and the box of --runtime dind, with the same tags
         run: |
-          image=ghcr.io/fedlearnnet/fl-net-cli/flnet
-          tags=()
-          if [ "$TAG_IMAGE" = true ]; then tags+=(-t "$image:$VERSION"); fi
-          if [ "$GITHUB_REF" = refs/heads/main ]; then tags+=(-t "$image:latest"); fi
-          if [ "$GITHUB_REF" = refs/heads/develop ]; then tags+=(-t "$image:staging"); fi
-          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.version=$VERSION" \
-            "${tags[@]}" -f src/main/docker/Dockerfile.jvm --push .
+          push() {
+            local image=ghcr.io/fedlearnnet/fl-net-cli/$1 tags=()
+            if [ "$TAG_IMAGE" = true ]; then tags+=(-t "$image:$VERSION"); fi
+            if [ "$GITHUB_REF" = refs/heads/main ]; then tags+=(-t "$image:latest"); fi
+            if [ "$GITHUB_REF" = refs/heads/develop ]; then tags+=(-t "$image:staging"); fi
+            docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.version=$VERSION" \
+              "${tags[@]}" -f "$2" --push "$3"
+          }
+          push flnet src/main/docker/Dockerfile.jvm .
+          push dind src/main/docker/dind/Dockerfile src/main/docker/dind
 
   # !cancelled(): also run when native-macos failed, but only with the required builds in place
   release:

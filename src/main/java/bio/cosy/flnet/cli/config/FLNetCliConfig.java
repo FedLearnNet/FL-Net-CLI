@@ -103,11 +103,6 @@ public interface FLNetCliConfig {
         // kubectl context; default the current one
         Optional<String> context();
 
-        @NotBlank
-        String storage();
-
-        Optional<String> storageClass();
-
         // ClusterIP or LoadBalancer; default LoadBalancer unless every port is bound to 127.0.0.1
         Optional<String> serviceType();
     }

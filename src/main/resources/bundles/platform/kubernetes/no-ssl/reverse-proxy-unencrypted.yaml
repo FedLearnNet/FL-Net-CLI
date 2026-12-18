@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reverse-proxy-unencrypted
+  labels:
+    app.kubernetes.io/part-of: fl-net
+    app.kubernetes.io/name: reverse-proxy-unencrypted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: reverse-proxy-unencrypted
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fl-net
+        app.kubernetes.io/name: reverse-proxy-unencrypted
+    spec:
+      # no Docker DNS here: nginx resolves the services once at start, their addresses do not change
+      initContainers:
+        - name: upstreams
+          image: busybox:1.37
+          command: [sh, -c, "sed 's/ resolve;/;/' /nginx/server.conf.template > /templates/server.conf.template"]
+          volumeMounts:
+            - { name: nginx, mountPath: /nginx }
+            - { name: templates, mountPath: /templates }
+      containers:
+        - name: reverse-proxy-unencrypted
+          image: nginx:latest
+          envFrom:
+            # REGISTRY_PUSH_BASIC_AUTH: the only credential nginx accepts for pushes to /v2/
+            - secretRef:
+                name: registry-secrets
+          env:
+            - { name: NGINX_HOST, value: "${HOSTNAME}" }
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - { name: nginx, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf }
+            - { name: nginx, mountPath: /etc/nginx/keycloak-snippets/admin-access.conf, subPath: admin-access.conf }
+            # the nginx image runs envsubst on templates/ into conf.d/, which has no default server then
+            - { name: templates, mountPath: /etc/nginx/templates }
+            - { name: conf, mountPath: /etc/nginx/conf.d }
+            - { name: nginx, mountPath: /etc/nginx/listener-server-snippets/listener.conf, subPath: listener.conf }
+      volumes:
+        - name: nginx
+          secret:
+            secretName: nginx
+        - name: templates
+          emptyDir: {}
+        - name: conf
+          emptyDir: {}
+---
+# NGINX_PORT on 127.0.0.1 makes it a ClusterIP for 'kubectl port-forward', otherwise a LoadBalancer
+apiVersion: v1
+kind: Service
+metadata:
+  name: reverse-proxy-unencrypted
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  type: ${FLNET_SERVICE_TYPE}
+  selector:
+    app.kubernetes.io/name: reverse-proxy-unencrypted
+  ports:
+    - port: ${NGINX_PUBLISHED_PORT}
+      targetPort: 80
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nginx
+  labels:
+    app.kubernetes.io/part-of: fl-net
+data:
+  nginx.conf: ${file:nginx_server.conf}
+  server.conf.template: ${file:nginx.conf}
+  admin-access.conf: ${file:nginx_keycloak_admin.conf}
+  listener.conf: ${file:nginx_conf_HTTP.conf}

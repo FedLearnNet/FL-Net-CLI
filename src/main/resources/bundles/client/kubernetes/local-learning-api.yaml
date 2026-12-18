@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: local-learning-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+    app.kubernetes.io/name: local-learning-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: local-learning-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fl-net
+        app.kubernetes.io/name: local-learning-api
+    spec:
+      containers:
+        - name: local-learning-api
+          image: ghcr.io/fedlearnnet/learning-apis/local-learning-api:${IMAGE_TAG:-latest}
+          envFrom:
+            # also the OIDC client credentials
+            - secretRef:
+                name: local-learning-secrets
+          env:
+            - { name: QUARKUS_HTTP_CORS_ENABLED, value: "true" }
+            - { name: QUARKUS_HTTP_CORS_ORIGINS, value: "${DEPLOYED_ON_ADDRESS}" }
+            - { name: QUARKUS_DATASOURCE_JDBC_URL, value: "jdbc:postgresql://local-learning-db:5432/local-learning-management" }
+            - { name: QUARKUS_DATASOURCE_USERNAME, value: user }
+            - { name: QUARKUS_REST_CLIENT_ORCH_DOCKER_SERVICE_URL, value: "http://orch-api:8080" }
+            - { name: QUARKUS_REST_CLIENT_CONTROLLER_API_URL, value: "http://controller:8000" }
+            - { name: QUARKUS_REST_CLIENT_GLOBAL_API_URL, value: "${GLOBAL_HTTP_PROTOCOL}://${GLOBAL_DOMAIN}/api" }
+            - { name: FLNET_GLOBAL_SOCKET_URI, value: "${GLOBAL_WS_PROTOCOL}://${GLOBAL_FEDERATION_HOST}/api" }
+            - { name: QUARKUS_OIDC_DISCOVERY_ENABLED, value: "false" }
+            - { name: QUARKUS_OIDC_AUTH_SERVER_URL, value: "http://keycloak:8080/auth/realms/FLNet-Client" }
+            - { name: QUARKUS_OIDC_TOKEN_PATH, value: /protocol/openid-connect/token }
+            - { name: QUARKUS_OIDC_AUTHORIZATION_PATH, value: "${DEPLOYED_ON_ADDRESS}/auth/realms/FLNet-Client/protocol/openid-connect/auth" }
+            - { name: QUARKUS_OIDC_END_SESSION_PATH, value: "${DEPLOYED_ON_ADDRESS}/auth/realms/FLNet-Client/protocol/openid-connect/logout" }
+            - { name: QUARKUS_KEYCLOAK_ADMIN_CLIENT_SERVER_URL, value: "http://keycloak:8080/auth" }
+            - { name: QUARKUS_OIDC_INTROSPECTION_PATH, value: /protocol/openid-connect/token/introspect }
+            - { name: QUARKUS_OIDC_JWKS_PATH, value: /protocol/openid-connect/certs }
+            - { name: QUARKUS_OIDC_TOKEN_ISSUER, value: "${DEPLOYED_ON_ADDRESS}/auth/realms/FLNet-Client" }
+            # backend-for-frontend: browser login via code flow
+            - { name: FLNET_BFF_FRONTEND_URL, value: "${DEPLOYED_ON_ADDRESS}" }
+            - { name: QUARKUS_KEYCLOAK_ADMIN_CLIENT_REALM, value: FLNet-Client }
+            - { name: QUARKUS_OIDC_CLIENT_ID, value: local-learning-api }
+            - { name: QUARKUS_KEYCLOAK_ADMIN_CLIENT_CLIENT_ID, value: local-learning-api }
+            - { name: FLNET_COHORT_DEACTIVATE_AUTOMATIC_COHORT_PERMISSION_METRICS, value: "${DISABLE_AUTOMATIC_COHORT_PERMISSION_METRICS:-false}" }
+            - { name: FLNET_COHORT_DEACTIVATE_AUTOMATIC_COHORT_PERMISSION_STATISTICS, value: "${DISABLE_AUTOMATIC_COHORT_PERMISSION_STATISTICS:-false}" }
+            - { name: FLNET_COHORT_DEACTIVATE_AUTOMATIC_COHORT_PERMISSION_LEARNING, value: "${DISABLE_AUTOMATIC_COHORT_PERMISSION_LEARNING:-false}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_ENABLED, value: "${COHORT_PERMISSION_ENABLED:-false}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_QUERY_RETRY_TIME, value: "${COHORT_PERMISSION_QUERY_RETRY_TIME:-3}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_IS_ALLOWED_TO_QUERY, value: "${COHORT_PERMISSION_IS_ALLOWED_TO_QUERY:-true}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_QUERY_SAMPLE_THRESHOLD, value: "${COHORT_PERMISSION_QUERY_SAMPLE_THRESHOLD:-100}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_GLOBAL_USER_ID, value: "${COHORT_PERMISSION_GLOBAL_USER_ID:-}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_AUTO_TRAINING_ACCESS, value: "${COHORT_PERMISSION_AUTO_TRAINING_ACCESS:-NONE}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_AUTO_STATISTICS_ACCESS, value: "${COHORT_PERMISSION_AUTO_STATISTICS_ACCESS:-NONE}" }
+            - { name: FLNET_COHORT_COHORT_PERMISSION_AUTO_METRICS_ACCESS, value: "${COHORT_PERMISSION_AUTO_METRICS_ACCESS:-NONE}" }
+            - { name: QUARKUS_OIDC_CLIENT_GLOBAL_WEBSOCKET_AUTH_SERVER_URL, value: "${GLOBAL_KEYCLOAK_URL}" }
+            - { name: QUARKUS_OIDC_CLIENT_ENABLED, value: "${FEDERATED_LEARNING_ENABLED}" }
+            - { name: FLNET_GLOBAL_SOCKET_ENABLED, value: "${FEDERATED_LEARNING_ENABLED}" }
+            - { name: QUARKUS_OIDC_CLIENT_GLOBAL_WEBSOCKET_GRANT_TYPE, value: password }
+            - { name: QUARKUS_OIDC_CLIENT_GLOBAL_WEBSOCKET_CLIENT_ID, value: fl-net-clients }
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: local-learning-api
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  selector:
+    app.kubernetes.io/name: local-learning-api
+  ports:
+    - { port: 8080 }

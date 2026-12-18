@@ -4,7 +4,6 @@ import bio.cosy.flnet.cli.base.deployment.BaseFLNetDeployableInstance;
 import bio.cosy.flnet.cli.deploy.compose.ComposeBO;
 import bio.cosy.flnet.cli.deploy.compose.ComposeConfigBO;
 import bio.cosy.flnet.cli.helper.ConsoleHelper;
-import bio.cosy.flnet.cli.helper.ListHelper;
 import bio.cosy.flnet.cli.helper.ProcessResult;
 import bio.cosy.flnet.cli.system.FileBO;
 import bio.cosy.flnet.cli.system.ProcessBO;
@@ -46,9 +45,7 @@ public class BackupDatabaseBO {
 
     public void restoreDatabases(BaseFLNetDeployableInstance instance, List<DatabaseDump> databases, Path dumps) {
         // nothing may write while the databases are replaced
-        composeBO.startBox(instance);
-        composeBO.run(instance, List.of("stop"));
-        composeBO.run(instance, ListHelper.concat(List.of("up", "-d", "--wait"), databases.stream().map(DatabaseDump::getService).toList()));
+        composeBO.runOnly(instance, databases.stream().map(DatabaseDump::getService).toList());
         for (DatabaseDump database : databases) {
             ConsoleHelper.info("Restoring " + database.getDatabase() + " of " + database.getService());
             String service = database.getService();

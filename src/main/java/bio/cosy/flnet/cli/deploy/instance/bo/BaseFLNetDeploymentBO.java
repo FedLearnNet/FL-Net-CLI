@@ -2,6 +2,7 @@ package bio.cosy.flnet.cli.deploy.instance.bo;
 
 import bio.cosy.flnet.cli.base.deployment.BaseFLNetDeployableInstance;
 import bio.cosy.flnet.cli.base.deployment.DeploymentKind;
+import bio.cosy.flnet.cli.base.deployment.DeploymentRuntime;
 import bio.cosy.flnet.cli.base.deployment.GeneratedSecret;
 import bio.cosy.flnet.cli.config.FLNetCliConfig;
 import bio.cosy.flnet.cli.deploy.backup.BackupBO;
@@ -9,6 +10,7 @@ import bio.cosy.flnet.cli.deploy.backup.BackupHelper;
 import bio.cosy.flnet.cli.deploy.bundle.DeploymentBundleBO;
 import bio.cosy.flnet.cli.deploy.bundle.InstallResult;
 import bio.cosy.flnet.cli.deploy.init.PortPlanner;
+import bio.cosy.flnet.cli.deploy.runtime.kubernetes.KubernetesHelper;
 import bio.cosy.flnet.cli.helper.CliException;
 import bio.cosy.flnet.cli.helper.VersionProvider;
 import bio.cosy.flnet.cli.network.FLNetNetworkBO;
@@ -42,6 +44,9 @@ public abstract class BaseFLNetDeploymentBO<T extends BaseFLNetDeployableInstanc
 
     @Inject
     DeploymentBundleBO bundleBO;
+
+    @Inject
+    KubernetesHelper kubernetesHelper;
 
     @Inject
     InstanceLinkBO linkBO;
@@ -158,6 +163,9 @@ public abstract class BaseFLNetDeploymentBO<T extends BaseFLNetDeployableInstanc
         }
         instance.toSecretFiles().forEach((file, variables) -> fileBO.writeEnv(instance.getSecretsDirectory().resolve(file), variables));
         fileBO.writeEnv(instance.getEnvFile(), instance.toEnv(), instance.envComments());
+        if (instance.getRuntime() == DeploymentRuntime.KUBERNETES) {
+            files = files.and(kubernetesHelper.write(instance, bundleDir, refreshFiles));
+        }
         // mounted into orch-api; created here, else docker creates them owned by root
         fileBO.createOwnerOnlyDirectory(instance.resolve(BackupHelper.DIRECTORY));
         fileBO.createOwnerOnlyDirectory(instance.resolve(BackupBO.UPDATES_DIRECTORY));

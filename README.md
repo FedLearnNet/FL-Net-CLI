@@ -196,35 +196,29 @@ which therefore has to be an admin of the master realm.
 
 ## Runtimes: Docker, DinD, Kubernetes
 
-By default the services run on the Docker of this machine. `init` can put an instance into its own Docker daemon:
+By default the services run on the Docker of this machine. `init` can put an instance elsewhere:
 
 ```bash
-flnet client init --dind          # privileged docker:dind container on this machine
-flnet client init --kubernetes    # privileged docker:dind pod in the current kubectl context
+flnet client init --dind          # privileged FL-Net DinD container on this machine
+flnet client init --kubernetes    # one pod per service in the current kubectl context
 flnet client init --runtime docker
 ```
 
-Every other command stays the same: `up`, `logs`, `backup`, ... run `docker compose` inside the box, so the stack,
-orch-api and the tool containers it starts are the same as on Docker. The runtime is `FLNET_RUNTIME` in `.env`;
-`list` and `info` show it. Switching an existing instance asks first and starts with empty databases; take the data
-along with `backup` and `restore`.
+Every other command stays the same: `up`, `logs`, `backup`, ... The runtime is `FLNET_RUNTIME` in `.env`; `list` and
+`info` show it. Switching an existing instance asks first and starts with empty databases; take the data along with
+`backup` and `restore`.
 
 - **DinD**: container `<project>-dind` with the deployment directory and outside certificate/SapBERT paths mounted at
   the same paths, and its daemon data in the volume of the same name. It publishes the ports of the instance. `down`
   removes the container and keeps the volume; `down --volumes` and `clean` remove the volume too, with all data and
-  images. The Admin Center updater works as on Docker.
-- **Kubernetes**: namespace, StatefulSet and Service named after the compose project. One volume
-  (`flnet.kubernetes.storage`, default 50Gi) holds the daemon data and a copy of the deployment directory, which every
-  `up` refreshes (backups stay on this machine). The Service is a `LoadBalancer`, or `ClusterIP` when the instance
-  listens on 127.0.0.1 only (`kubectl port-forward`). The namespace allows privileged pods (pod security admission
-  `privileged`), which the cluster has to permit. The Admin Center updater is off, upgrade with `flnet upgrade` from
-  this machine. `down` deletes the StatefulSet and Service and keeps the volume; `clean` deletes the namespace.
+  images. The Admin Center updater works as on Docker. Optional `hosts` and `certs.d/<registry>/ca.crt` in the
+  deployment directory give the box extra hosts and registry CAs.
+- **Kubernetes**: one pod per service from `kubernetes/`, which `init` and `up` write from the bundle and `.env`; an
+  edited file stays until `--refresh-files`. Tools run as pods; the updater and the build pipeline are off.
 
 ```properties
-flnet.dind.image=docker:29-dind
+flnet.dind.image=ghcr.io/fedlearnnet/fl-net-cli/dind:staging
 flnet.kubernetes.context=my-cluster
-flnet.kubernetes.storage=100Gi
-flnet.kubernetes.storage-class=fast
 flnet.kubernetes.service-type=NodePort
 ```
 

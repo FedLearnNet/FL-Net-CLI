@@ -9,7 +9,7 @@ public enum DeploymentRuntime {
     DOCKER,
     // its own Docker daemon in a privileged container on this machine
     DIND,
-    // its own Docker daemon in a privileged pod of the current kubectl context
+    // one pod per service in the current kubectl context, from the kubernetes/ files of the deployment
     KUBERNETES;
 
     public String cliName() {

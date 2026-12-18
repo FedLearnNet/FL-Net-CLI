@@ -1,8 +1,10 @@
 package bio.cosy.flnet.cli.deploy.compose;
 
 import bio.cosy.flnet.cli.base.deployment.BaseFLNetDeployableInstance;
+import bio.cosy.flnet.cli.base.deployment.DeploymentRuntime;
 import bio.cosy.flnet.cli.config.FLNetCliConfig;
 import bio.cosy.flnet.cli.deploy.runtime.DeploymentBox;
+import bio.cosy.flnet.cli.deploy.runtime.kubernetes.KubernetesBO;
 import bio.cosy.flnet.cli.helper.CliException;
 import bio.cosy.flnet.cli.helper.ConsoleHelper;
 import bio.cosy.flnet.cli.helper.ListHelper;
@@ -32,6 +34,9 @@ public class ComposeBO {
     @Inject
     ComposeBoxBO composeBoxBO;
 
+    @Inject
+    KubernetesBO kubernetesBO;
+
     /**
      * Starts the deployment; with waitSeconds until every service runs and, where it has a health check, is healthy.
      * Containers of services no longer in the compose file are removed.
@@ -41,6 +46,10 @@ public class ComposeBO {
         List<String> problems = instance.listStartProblems(fileBO::isFile);
         if (!problems.isEmpty()) {
             throw new CliException(String.join(" ", problems), CliException.ENVIRONMENT);
+        }
+        if (isKubernetes(instance)) {
+            kubernetesBO.up(instance, waitSeconds);
+            return;
         }
         composeBoxBO.getBox(instance).ifPresent(box -> box.start(instance));
         if (pull) {
@@ -58,6 +67,10 @@ public class ComposeBO {
      * A box goes away after its services; with volumes its daemon data with it.
      */
     public void down(BaseFLNetDeployableInstance instance, boolean volumes) {
+        if (isKubernetes(instance)) {
+            kubernetesBO.down(instance, volumes);
+            return;
+        }
         Optional<DeploymentBox> box = composeBoxBO.getBox(instance);
         if (box.isEmpty()) {
             run(instance, volumes ? List.of("down", "-v") : List.of("down"));
@@ -70,23 +83,47 @@ public class ComposeBO {
     }
 
     public void pull(BaseFLNetDeployableInstance instance) {
+        if (isKubernetes(instance)) {
+            ConsoleHelper.info("The nodes pull the images when the pods start.");
+            return;
+        }
         run(instance, List.of("pull"));
     }
 
     public void stop(BaseFLNetDeployableInstance instance, List<String> services) {
-        if (!isBoxStopped(instance)) {
+        if (isKubernetes(instance)) {
+            runKubernetes(instance, kubernetesBO.stop(instance, services));
+        } else if (!isBoxStopped(instance)) {
             run(instance, ListHelper.concat(List.of("stop"), services));
         }
     }
 
+    // these services running and the others stopped, e.g. the databases while they are replaced
+    public void runOnly(BaseFLNetDeployableInstance instance, List<String> services) {
+        if (isKubernetes(instance)) {
+            instance.requireInitialized();
+            kubernetesBO.runOnly(instance, services).forEach(command -> runKubernetes(instance, command));
+            return;
+        }
+        startBox(instance);
+        run(instance, List.of("stop"));
+        run(instance, ListHelper.concat(List.of("up", "-d", "--wait"), services));
+    }
+
     public void restart(BaseFLNetDeployableInstance instance, List<String> services) {
+        if (isKubernetes(instance)) {
+            runKubernetes(instance, kubernetesBO.restart(instance, services));
+            return;
+        }
         run(instance, ListHelper.concat(List.of("restart"), services));
     }
 
     // images of a box are in its daemon data
     public void clean(BaseFLNetDeployableInstance instance, boolean images) {
         Optional<DeploymentBox> box = composeBoxBO.getBox(instance);
-        if (box.isPresent()) {
+        if (isKubernetes(instance)) {
+            kubernetesBO.down(instance, true);
+        } else if (box.isPresent()) {
             box.get().remove(instance, true);
         } else if (images) {
             run(instance, List.of("down", "--volumes", "--remove-orphans", "--rmi", "all"));
@@ -96,7 +133,9 @@ public class ComposeBO {
     }
 
     public void status(BaseFLNetDeployableInstance instance) {
-        if (isBoxStopped(instance)) {
+        if (isKubernetes(instance)) {
+            runKubernetes(instance, kubernetesBO.status(instance));
+        } else if (isBoxStopped(instance)) {
             ConsoleHelper.info(describe(instance) + " is not running.");
         } else {
             run(instance, List.of("ps", "--all"));
@@ -104,6 +143,10 @@ public class ComposeBO {
     }
 
     public void logs(BaseFLNetDeployableInstance instance, String tail, boolean follow, List<String> services) {
+        if (isKubernetes(instance)) {
+            runKubernetes(instance, kubernetesBO.logs(instance, tail, follow, services));
+            return;
+        }
         List<String> logs = follow ? List.of("logs", "--tail", tail, "--follow") : List.of("logs", "--tail", tail);
         run(instance, ListHelper.concat(logs, services));
     }
@@ -161,6 +204,9 @@ public class ComposeBO {
 
 
     public String describe(BaseFLNetDeployableInstance instance) {
+        if (isKubernetes(instance)) {
+            return kubernetesBO.describe(instance);
+        }
         return composeBoxBO.getBox(instance).map(box -> box.describe(instance)).orElse("Docker of this machine");
     }
 
@@ -209,6 +255,9 @@ public class ComposeBO {
     }
 
     private Optional<List<String>> containerStates(BaseFLNetDeployableInstance instance) {
+        if (isKubernetes(instance)) {
+            return kubernetesBO.podStates(instance);
+        }
         if (isBoxStopped(instance)) {
             return Optional.of(List.of());
         }
@@ -218,6 +267,10 @@ public class ComposeBO {
     }
 
     private List<String> command(BaseFLNetDeployableInstance instance, List<String> args, boolean tty) {
+        // kubernetes: 'config' runs here, 'exec' in the pod of the service
+        if (isKubernetes(instance) && !args.isEmpty() && "exec".equals(args.getFirst())) {
+            return kubernetesBO.exec(instance, args, tty);
+        }
         Optional<DeploymentBox> box = composeBoxBO.getBox(instance);
         if (box.isEmpty()) {
             return ListHelper.concat(List.of("docker", "compose"), args);
@@ -227,6 +280,18 @@ public class ComposeBO {
                     + instance.getKind().command("up") + "'.", CliException.ENVIRONMENT);
         }
         return box.get().compose(instance, args, tty);
+    }
+
+    private boolean isKubernetes(BaseFLNetDeployableInstance instance) {
+        return instance.getRuntime() == DeploymentRuntime.KUBERNETES;
+    }
+
+    private void runKubernetes(BaseFLNetDeployableInstance instance, List<String> command) {
+        instance.requireInitialized();
+        int code = processBO.runInteractive(instance.getDirectory(), command);
+        if (code != 0) {
+            throw ProcessBO.failed(command, code);
+        }
     }
 
     // a docker command on the daemon of the instance

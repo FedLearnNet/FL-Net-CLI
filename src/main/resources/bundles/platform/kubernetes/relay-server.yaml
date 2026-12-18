@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay-server
+  labels:
+    app.kubernetes.io/part-of: fl-net
+    app.kubernetes.io/name: relay-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: relay-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: fl-net
+        app.kubernetes.io/name: relay-server
+    spec:
+      containers:
+        - name: relay-server
+          image: ghcr.io/fedlearnnet/federated-learning-communication-api/controller-relay:${IMAGE_TAG}
+          env:
+            # global-learning-api, internal
+            - { name: RELAY_HTTP_PORT, value: "9140" }
+            # the clients, published below
+            - { name: RELAY_TCP_PORT, value: "9141" }
+            # the certificate must be valid for it
+            - { name: RELAY_DOMAIN, value: "${HOSTNAME}" }
+            - { name: RELAY_PUBLIC_CERT_PATH, value: /certs/public.crt }
+            - { name: RELAY_PRIVATE_KEY_PATH, value: /certs/private.key }
+          ports:
+            - containerPort: 9140
+            - containerPort: 9141
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: certs
+          secret:
+            secretName: certs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: relay-server
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  selector:
+    app.kubernetes.io/name: relay-server
+  ports:
+    - { port: 9140 }
+---
+# the clients connect here for federated learning: EXPOSED_RELAY_TCP_PORT
+apiVersion: v1
+kind: Service
+metadata:
+  name: relay-server-public
+  labels:
+    app.kubernetes.io/part-of: fl-net
+spec:
+  type: ${FLNET_SERVICE_TYPE}
+  selector:
+    app.kubernetes.io/name: relay-server
+  ports:
+    - port: ${RELAY_PUBLISHED_PORT}
+      targetPort: 9141

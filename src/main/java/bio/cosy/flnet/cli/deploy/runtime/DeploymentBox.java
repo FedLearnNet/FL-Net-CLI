@@ -3,34 +3,40 @@ package bio.cosy.flnet.cli.deploy.runtime;
 import bio.cosy.flnet.cli.base.deployment.BaseFLNetDeployableInstance;
 import bio.cosy.flnet.cli.base.deployment.DeploymentRuntime;
 import bio.cosy.flnet.cli.helper.CliException;
+import bio.cosy.flnet.cli.network.FLNetNetworkBO;
+import bio.cosy.flnet.cli.system.FileBO;
 import bio.cosy.flnet.cli.system.ProcessBO;
 import jakarta.inject.Inject;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The own Docker daemon of an instance, in a container (DinD) or a pod (Kubernetes). Compose runs inside it.
+ * The own Docker daemon of an instance, in a container (DinD). Compose runs inside it.
  */
 public abstract class DeploymentBox {
 
+    // in the deployment directory: registry CAs of the box daemon (layout of /etc/docker/certs.d) and its extra hosts
+    public static final String CERTS_DIR = "certs.d";
+    public static final String HOSTS_FILE = "hosts";
+    private static final int DAEMON_WAIT_SECONDS = 120;
+
     @Inject
     protected ProcessBO processBO;
-    /**
-     * Daemon on the socket only; inner networks apart from those of the host, and with the MTU of the box,
-     * which is lower in many clusters.
-     */
-    static final String DAEMON_SCRIPT = "mtu=$(cat /sys/class/net/eth0/mtu 2>/dev/null || echo 1500); "
-            + "exec dockerd-entrypoint.sh dockerd --host=unix:///var/run/docker.sock --bip=172.31.0.1/24 "
-            + "--default-address-pool=base=172.30.0.0/16,size=24 --mtu=$mtu "
-            + "--default-network-opt=bridge=com.docker.network.driver.mtu=$mtu";
-    private static final int DAEMON_WAIT_SECONDS = 120;
+
+    @Inject
+    protected FileBO fileBO;
+
+    @Inject
+    FLNetNetworkBO networkBO;
 
     public abstract DeploymentRuntime runtime();
 
@@ -39,7 +45,7 @@ public abstract class DeploymentBox {
 
     public abstract boolean isRunning(BaseFLNetDeployableInstance instance);
 
-    // starts or updates the box; Kubernetes also copies the deployment files
+    // starts or updates the box
     public abstract void start(BaseFLNetDeployableInstance instance);
 
     // with data also the volumes and images of its daemon
@@ -55,6 +61,27 @@ public abstract class DeploymentBox {
     // published by the box, so the services listen on all its interfaces
     protected Map<String, String> env(BaseFLNetDeployableInstance instance) {
         return instance.getAllInterfacesEnv();
+    }
+
+    // without a tag the one of the CLI, like the FL-Net images
+    protected String image(String configured) {
+        return configured.substring(configured.lastIndexOf('/') + 1).contains(":") ? configured : configured + ":" + networkBO.imageTag();
+    }
+
+    // ip -> host names of the hosts file, like /etc/hosts
+    protected Map<String, List<String>> extraHosts(BaseFLNetDeployableInstance instance) {
+        Map<String, List<String>> hosts = new LinkedHashMap<>();
+        Path file = instance.getDirectory().resolve(HOSTS_FILE);
+        if (!fileBO.isFile(file)) {
+            return hosts;
+        }
+        for (String line : fileBO.readLines(file)) {
+            List<String> fields = List.of(line.replaceAll("#.*", "").strip().split("\\s+"));
+            if (fields.size() > 1) {
+                hosts.computeIfAbsent(fields.getFirst(), ip -> new ArrayList<>()).addAll(fields.subList(1, fields.size()));
+            }
+        }
+        return hosts;
     }
 
     // shell variables beat .env in compose
